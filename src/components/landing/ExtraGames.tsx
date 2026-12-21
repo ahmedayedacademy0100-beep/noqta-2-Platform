@@ -22,6 +22,14 @@ export type GapItem = {
   options: Phrase[];
   correct: number;
 };
+export type ScrambleItem = { wordEn: string; meaningAr: string };
+export type PatternItem = { sequence: string; options: Phrase[]; correct: number };
+export type SortItem = {
+  wordEn: string;
+  wordAr: string;
+  categoryEn: string;
+  categoryAr: string;
+};
 
 /** Built-in sets; the owner can replace any of them from Admin → Settings. */
 export const DEFAULT_SENTENCES: SentenceItem[] = [
@@ -142,6 +150,90 @@ export const DEFAULT_GAP: GapItem[] = [
     ],
     correct: 2,
   },
+];
+
+export const DEFAULT_SCRAMBLE: ScrambleItem[] = [
+  { wordEn: "school", meaningAr: "مدرسة" },
+  { wordEn: "library", meaningAr: "مكتبة" },
+  { wordEn: "garden", meaningAr: "حديقة" },
+  { wordEn: "teacher", meaningAr: "معلم" },
+  { wordEn: "morning", meaningAr: "صباح" },
+  { wordEn: "science", meaningAr: "علوم" },
+];
+
+export const DEFAULT_PATTERN: PatternItem[] = [
+  {
+    sequence: "2, 4, 6, 8, ?",
+    options: [
+      { en: "9", ar: "٩" },
+      { en: "10", ar: "١٠" },
+      { en: "12", ar: "١٢" },
+      { en: "16", ar: "١٦" },
+    ],
+    correct: 1,
+  },
+  {
+    sequence: "3, 6, 9, 12, ?",
+    options: [
+      { en: "14", ar: "١٤" },
+      { en: "15", ar: "١٥" },
+      { en: "18", ar: "١٨" },
+      { en: "21", ar: "٢١" },
+    ],
+    correct: 1,
+  },
+  {
+    sequence: "1, 4, 9, 16, ?",
+    options: [
+      { en: "20", ar: "٢٠" },
+      { en: "24", ar: "٢٤" },
+      { en: "25", ar: "٢٥" },
+      { en: "30", ar: "٣٠" },
+    ],
+    correct: 2,
+  },
+  {
+    sequence: "20, 17, 14, 11, ?",
+    options: [
+      { en: "7", ar: "٧" },
+      { en: "8", ar: "٨" },
+      { en: "9", ar: "٩" },
+      { en: "10", ar: "١٠" },
+    ],
+    correct: 1,
+  },
+  {
+    sequence: "1, 2, 4, 8, ?",
+    options: [
+      { en: "10", ar: "١٠" },
+      { en: "12", ar: "١٢" },
+      { en: "16", ar: "١٦" },
+      { en: "24", ar: "٢٤" },
+    ],
+    correct: 2,
+  },
+  {
+    sequence: "100, 90, 80, 70, ?",
+    options: [
+      { en: "50", ar: "٥٠" },
+      { en: "60", ar: "٦٠" },
+      { en: "65", ar: "٦٥" },
+      { en: "75", ar: "٧٥" },
+    ],
+    correct: 1,
+  },
+];
+
+export const DEFAULT_SORT: SortItem[] = [
+  { wordEn: "Cat", wordAr: "قطة", categoryEn: "Animals", categoryAr: "حيوانات" },
+  { wordEn: "Lion", wordAr: "أسد", categoryEn: "Animals", categoryAr: "حيوانات" },
+  { wordEn: "Dolphin", wordAr: "دلفين", categoryEn: "Animals", categoryAr: "حيوانات" },
+  { wordEn: "Mars", wordAr: "المريخ", categoryEn: "Planets", categoryAr: "كواكب" },
+  { wordEn: "Earth", wordAr: "الأرض", categoryEn: "Planets", categoryAr: "كواكب" },
+  { wordEn: "Jupiter", wordAr: "المشتري", categoryEn: "Planets", categoryAr: "كواكب" },
+  { wordEn: "Run", wordAr: "يجري", categoryEn: "Verbs", categoryAr: "أفعال" },
+  { wordEn: "Read", wordAr: "يقرأ", categoryEn: "Verbs", categoryAr: "أفعال" },
+  { wordEn: "Write", wordAr: "يكتب", categoryEn: "Verbs", categoryAr: "أفعال" },
 ];
 
 /* -------------------------------------------------------------------------- */
@@ -511,6 +603,346 @@ export function GapFillGame({ items }: { items?: GapItem[] }) {
             {isRight
               ? t("landing.games.correct")
               : t("landing.games.wrong_answer", { answer: item.options[item.correct].en })}
+          </p>
+          <Button size="sm" onClick={next}>
+            {t("landing.games.next")}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 4. Word scramble                                                           */
+/* -------------------------------------------------------------------------- */
+
+export function ScrambleGame({ items }: { items?: ScrambleItem[] }) {
+  const { t } = useI18n();
+  const bank = useMemo(() => (items && items.length > 0 ? items : DEFAULT_SCRAMBLE), [items]);
+  const [round, setRound] = useState(0);
+  const [picked, setPicked] = useState<number[]>([]);
+  const [status, setStatus] = useState<"idle" | "right" | "wrong">("idle");
+  const [score, setScore] = useState(0);
+
+  const item = bank[round % bank.length];
+  const letters = useMemo(
+    () => item.wordEn.replace(/\s+/g, "").split(""),
+    [item.wordEn],
+  );
+  const order = useMemo(() => seededOrder(letters.length, round + 11), [letters.length, round]);
+  const remaining = order.filter((index) => !picked.includes(index));
+  const complete = picked.length === letters.length && letters.length > 0;
+
+  const restart = () => {
+    setRound(0);
+    setPicked([]);
+    setStatus("idle");
+    setScore(0);
+  };
+  const next = () => {
+    setRound((value) => value + 1);
+    setPicked([]);
+    setStatus("idle");
+  };
+  const check = () => {
+    const answer = picked.map((index) => letters[index]).join("").toLowerCase();
+    if (answer === letters.join("").toLowerCase()) {
+      setStatus("right");
+      setScore((value) => value + 1);
+    } else {
+      setStatus("wrong");
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <GameHeader round={round + 1} total={bank.length} score={score} onRestart={restart} />
+
+      <div className="space-y-1 text-center">
+        <p className="text-xs font-semibold text-muted-foreground">
+          {t("landing.games.scramble.clue")}
+        </p>
+        <p className="text-lg font-black">{item.meaningAr}</p>
+      </div>
+
+      <div
+        dir="ltr"
+        className="flex min-h-16 flex-wrap content-center justify-center gap-2 rounded-2xl border border-dashed border-border/80 bg-muted/25 p-3"
+      >
+        {picked.length === 0 ? (
+          <span className="text-xs text-muted-foreground">{t("landing.games.scramble.hint")}</span>
+        ) : (
+          picked.map((index, position) => (
+            <button
+              key={`${index}-${position}`}
+              type="button"
+              disabled={status === "right"}
+              onClick={() => setPicked((value) => value.filter((_, at) => at !== position))}
+              className="grid size-11 place-items-center rounded-xl border border-primary/40 bg-primary/10 text-lg font-black text-primary uppercase transition-colors hover:border-primary"
+            >
+              {letters[index]}
+            </button>
+          ))
+        )}
+      </div>
+
+      <div dir="ltr" className="flex flex-wrap justify-center gap-2">
+        {remaining.map((index) => (
+          <button
+            key={index}
+            type="button"
+            disabled={status === "right"}
+            onClick={() => setPicked((value) => [...value, index])}
+            className="grid size-11 place-items-center rounded-xl border border-border/70 bg-card text-lg font-black uppercase transition-colors hover:border-primary/50 hover:bg-primary/5"
+          >
+            {letters[index]}
+          </button>
+        ))}
+      </div>
+
+      {status === "right" ? (
+        <div className="flex items-center gap-3 rounded-xl border border-emerald-400/40 bg-emerald-500/10 p-3 text-sm">
+          <Trophy className="size-5 shrink-0 text-emerald-500" aria-hidden />
+          <p className="flex-1 font-semibold">{t("landing.games.correct")}</p>
+          <Button size="sm" onClick={next}>
+            {t("landing.games.next")}
+          </Button>
+        </div>
+      ) : status === "wrong" ? (
+        <div className="flex items-center gap-3 rounded-xl border border-rose-400/40 bg-rose-500/10 p-3 text-sm">
+          <X className="size-5 shrink-0 text-rose-500" aria-hidden />
+          <p className="flex-1 font-semibold">{t("landing.games.wrong")}</p>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setPicked([]);
+              setStatus("idle");
+            }}
+          >
+            {t("landing.games.clear")}
+          </Button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2">
+          <Button className="gap-2" disabled={!complete} onClick={check}>
+            <Check className="size-4" aria-hidden />
+            {t("landing.games.check")}
+          </Button>
+          <Button variant="ghost" disabled={picked.length === 0} onClick={() => setPicked([])}>
+            {t("landing.games.clear")}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 5. Number patterns                                                         */
+/* -------------------------------------------------------------------------- */
+
+export function PatternGame({ items }: { items?: PatternItem[] }) {
+  const { t, pick } = useI18n();
+  const bank = useMemo(() => (items && items.length > 0 ? items : DEFAULT_PATTERN), [items]);
+  const [round, setRound] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [score, setScore] = useState(0);
+
+  const item = bank[round % bank.length];
+  const answered = picked !== null;
+  const isRight = picked === item.correct;
+
+  const restart = () => {
+    setRound(0);
+    setPicked(null);
+    setScore(0);
+  };
+  const next = () => {
+    setRound((value) => value + 1);
+    setPicked(null);
+  };
+  const choose = (index: number) => {
+    if (answered) return;
+    setPicked(index);
+    if (index === item.correct) setScore((value) => value + 1);
+  };
+
+  return (
+    <div className="space-y-4">
+      <GameHeader round={round + 1} total={bank.length} score={score} onRestart={restart} />
+
+      <div className="rounded-2xl bg-secondary/60 p-4 text-center">
+        <p dir="ltr" className="text-2xl font-black tracking-wide sm:text-3xl">
+          {item.sequence}
+        </p>
+        <p className="mt-2 text-xs text-muted-foreground">{t("landing.games.pattern.hint")}</p>
+      </div>
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        {item.options.map((option, index) => {
+          const chosen = picked === index;
+          const showRight = answered && index === item.correct;
+          return (
+            <button
+              key={index}
+              type="button"
+              onClick={() => choose(index)}
+              disabled={answered}
+              className={cn(
+                "grid h-14 place-items-center rounded-xl border text-lg font-black transition-all",
+                showRight
+                  ? "border-emerald-400/70 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300"
+                  : chosen
+                    ? "border-rose-400/70 bg-rose-500/10 text-rose-600 dark:text-rose-300"
+                    : "border-border/70 bg-card hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/5",
+              )}
+            >
+              {pick(option.en, option.ar)}
+            </button>
+          );
+        })}
+      </div>
+
+      {answered ? (
+        <div
+          className={cn(
+            "flex items-center gap-3 rounded-xl border p-3 text-sm",
+            isRight
+              ? "border-emerald-400/40 bg-emerald-500/10"
+              : "border-rose-400/40 bg-rose-500/10",
+          )}
+        >
+          {isRight ? (
+            <Trophy className="size-5 shrink-0 text-emerald-500" aria-hidden />
+          ) : (
+            <X className="size-5 shrink-0 text-rose-500" aria-hidden />
+          )}
+          <p className="flex-1 font-semibold">
+            {isRight
+              ? t("landing.games.correct")
+              : t("landing.games.wrong_answer", {
+                  answer: pick(item.options[item.correct].en, item.options[item.correct].ar),
+                })}
+          </p>
+          <Button size="sm" onClick={next}>
+            {t("landing.games.next")}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 6. Word sort                                                               */
+/* -------------------------------------------------------------------------- */
+
+export function SortGame({ items }: { items?: SortItem[] }) {
+  const { t, pick } = useI18n();
+  const bank = useMemo(() => {
+    if (items && items.length >= 3) {
+      const groups = new Set(items.map((entry) => entry.categoryEn.trim()).filter(Boolean));
+      if (groups.size >= 2) return items;
+    }
+    return DEFAULT_SORT;
+  }, [items]);
+  const categories = useMemo(() => {
+    const map = new Map<string, { en: string; ar: string }>();
+    for (const entry of bank) {
+      if (!map.has(entry.categoryEn)) {
+        map.set(entry.categoryEn, {
+          en: entry.categoryEn,
+          ar: entry.categoryAr || entry.categoryEn,
+        });
+      }
+    }
+    return [...map.values()];
+  }, [bank]);
+  const [round, setRound] = useState(0);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [score, setScore] = useState(0);
+
+  const item = bank[round % bank.length];
+  const answered = picked !== null;
+  const isRight = picked === item.categoryEn;
+
+  const restart = () => {
+    setRound(0);
+    setPicked(null);
+    setScore(0);
+  };
+  const next = () => {
+    setRound((value) => value + 1);
+    setPicked(null);
+  };
+  const choose = (category: string) => {
+    if (answered) return;
+    setPicked(category);
+    if (category === item.categoryEn) setScore((value) => value + 1);
+  };
+
+  return (
+    <div className="space-y-4">
+      <GameHeader round={round + 1} total={bank.length} score={score} onRestart={restart} />
+
+      <div className="rounded-2xl bg-secondary/60 p-5 text-center">
+        <p dir="ltr" className="text-2xl font-black">
+          {item.wordEn}
+        </p>
+        <p className="mt-1 text-sm text-muted-foreground">{item.wordAr}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{t("landing.games.sort.hint")}</p>
+      </div>
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        {categories.map((category) => {
+          const chosen = picked === category.en;
+          const showRight = answered && category.en === item.categoryEn;
+          return (
+            <button
+              key={category.en}
+              type="button"
+              onClick={() => choose(category.en)}
+              disabled={answered}
+              className={cn(
+                "flex min-h-14 items-center justify-between gap-2 rounded-xl border px-4 py-3 text-start text-sm font-bold transition-all",
+                showRight
+                  ? "border-emerald-400/70 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300"
+                  : chosen
+                    ? "border-rose-400/70 bg-rose-500/10 text-rose-600 dark:text-rose-300"
+                    : "border-border/70 bg-card hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/5",
+              )}
+            >
+              <span>{pick(category.en, category.ar)}</span>
+              <span className="text-[11px] font-medium text-muted-foreground">
+                {pick(category.ar, category.en)}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {answered ? (
+        <div
+          className={cn(
+            "flex items-center gap-3 rounded-xl border p-3 text-sm",
+            isRight
+              ? "border-emerald-400/40 bg-emerald-500/10"
+              : "border-rose-400/40 bg-rose-500/10",
+          )}
+        >
+          {isRight ? (
+            <Trophy className="size-5 shrink-0 text-emerald-500" aria-hidden />
+          ) : (
+            <X className="size-5 shrink-0 text-rose-500" aria-hidden />
+          )}
+          <p className="flex-1 font-semibold">
+            {isRight
+              ? t("landing.games.correct")
+              : t("landing.games.wrong_answer", {
+                  answer: pick(item.categoryEn, item.categoryAr || item.categoryEn),
+                })}
           </p>
           <Button size="sm" onClick={next}>
             {t("landing.games.next")}

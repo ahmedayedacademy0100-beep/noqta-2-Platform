@@ -10,7 +10,10 @@ export type LandingGameArtKey =
   | "daily"
   | "sentence"
   | "odd"
-  | "gap";
+  | "gap"
+  | "scramble"
+  | "pattern"
+  | "sort";
 
 /**
  * Card artwork for a landing game.

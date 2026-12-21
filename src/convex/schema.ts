@@ -198,7 +198,7 @@ const schema = defineSchema(
       landingSubtitleAr: v.optional(v.string()),
       landingCtaEn: v.optional(v.string()),
       landingCtaAr: v.optional(v.string()),
-      /** Owner-edited content for the four landing-page games. */
+      /** Owner-edited content for the ten landing-page games. */
       landingGames: v.optional(
         v.object({
           memory: v.optional(
@@ -247,6 +247,28 @@ const schema = defineSchema(
               }),
             ),
           ),
+          scramble: v.optional(
+            v.array(v.object({ wordEn: v.string(), meaningAr: v.string() })),
+          ),
+          pattern: v.optional(
+            v.array(
+              v.object({
+                sequence: v.string(),
+                options: v.array(v.object({ en: v.string(), ar: v.string() })),
+                correct: v.number(),
+              }),
+            ),
+          ),
+          sort: v.optional(
+            v.array(
+              v.object({
+                wordEn: v.string(),
+                wordAr: v.string(),
+                categoryEn: v.string(),
+                categoryAr: v.string(),
+              }),
+            ),
+          ),
         }),
       ),
       /** Owner-supplied artwork for each landing game card (image URL). */
@@ -259,6 +281,9 @@ const schema = defineSchema(
           sentence: v.optional(v.string()),
           odd: v.optional(v.string()),
           gap: v.optional(v.string()),
+          scramble: v.optional(v.string()),
+          pattern: v.optional(v.string()),
+          sort: v.optional(v.string()),
         }),
       ),
       landingSections: v.optional(

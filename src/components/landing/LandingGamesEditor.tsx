@@ -35,6 +35,14 @@ type GapDraft = {
   options: Phrase[];
   correct: number;
 };
+type ScrambleDraft = { wordEn: string; meaningAr: string };
+type PatternDraft = { sequence: string; options: Phrase[]; correct: number };
+type SortDraft = {
+  wordEn: string;
+  wordAr: string;
+  categoryEn: string;
+  categoryAr: string;
+};
 type GamesDraft = {
   memory: MemoryPair[];
   sprint: SprintQuestion[];
@@ -43,6 +51,9 @@ type GamesDraft = {
   sentence: SentenceDraft[];
   odd: OddDraft[];
   gap: GapDraft[];
+  scramble: ScrambleDraft[];
+  pattern: PatternDraft[];
+  sort: SortDraft[];
 };
 type Tab = keyof GamesDraft;
 
@@ -53,7 +64,10 @@ type TabKey =
   | "admin.games.tab.daily"
   | "admin.games.tab.sentence"
   | "admin.games.tab.odd"
-  | "admin.games.tab.gap";
+  | "admin.games.tab.gap"
+  | "admin.games.tab.scramble"
+  | "admin.games.tab.pattern"
+  | "admin.games.tab.sort";
 
 export type LandingGamesSettings = {
   memory?: MemoryPair[];
@@ -63,9 +77,22 @@ export type LandingGamesSettings = {
   sentence?: SentenceDraft[];
   odd?: OddDraft[];
   gap?: GapDraft[];
+  scramble?: ScrambleDraft[];
+  pattern?: PatternDraft[];
+  sort?: SortDraft[];
 } | null;
 
-type ImageKey = "memory" | "sprint" | "situations" | "daily" | "sentence" | "odd" | "gap";
+type ImageKey =
+  | "memory"
+  | "sprint"
+  | "situations"
+  | "daily"
+  | "sentence"
+  | "odd"
+  | "gap"
+  | "scramble"
+  | "pattern"
+  | "sort";
 type ImageDraft = Record<ImageKey, string>;
 export type LandingGameImages = Partial<Record<ImageKey, string>> | null;
 
@@ -76,7 +103,10 @@ type GameTitleKey =
   | "landing.games.daily.title"
   | "landing.games.sentence.title"
   | "landing.games.odd.title"
-  | "landing.games.gap.title";
+  | "landing.games.gap.title"
+  | "landing.games.scramble.title"
+  | "landing.games.pattern.title"
+  | "landing.games.sort.title";
 
 const IMAGE_FIELDS: { id: ImageKey; key: GameTitleKey }[] = [
   { id: "memory", key: "landing.games.memory.title" },
@@ -86,6 +116,9 @@ const IMAGE_FIELDS: { id: ImageKey; key: GameTitleKey }[] = [
   { id: "sentence", key: "landing.games.sentence.title" },
   { id: "odd", key: "landing.games.odd.title" },
   { id: "gap", key: "landing.games.gap.title" },
+  { id: "scramble", key: "landing.games.scramble.title" },
+  { id: "pattern", key: "landing.games.pattern.title" },
+  { id: "sort", key: "landing.games.sort.title" },
 ];
 
 const TABS: { id: Tab; key: TabKey }[] = [
@@ -96,6 +129,9 @@ const TABS: { id: Tab; key: TabKey }[] = [
   { id: "sentence", key: "admin.games.tab.sentence" },
   { id: "odd", key: "admin.games.tab.odd" },
   { id: "gap", key: "admin.games.tab.gap" },
+  { id: "scramble", key: "admin.games.tab.scramble" },
+  { id: "pattern", key: "admin.games.tab.pattern" },
+  { id: "sort", key: "admin.games.tab.sort" },
 ];
 
 const emptyDraft = (): GamesDraft => ({
@@ -106,6 +142,9 @@ const emptyDraft = (): GamesDraft => ({
   sentence: [],
   odd: [],
   gap: [],
+  scramble: [],
+  pattern: [],
+  sort: [],
 });
 
 const emptyImages = (): ImageDraft => ({
@@ -116,6 +155,9 @@ const emptyImages = (): ImageDraft => ({
   sentence: "",
   odd: "",
   gap: "",
+  scramble: "",
+  pattern: "",
+  sort: "",
 });
 
 function normalizeImages(value?: LandingGameImages): ImageDraft {
@@ -134,6 +176,9 @@ function normalize(value?: LandingGamesSettings): GamesDraft {
     sentence: value?.sentence ?? [],
     odd: value?.odd ?? [],
     gap: value?.gap ?? [],
+    scramble: value?.scramble ?? [],
+    pattern: value?.pattern ?? [],
+    sort: value?.sort ?? [],
   };
 }
 
@@ -171,7 +216,18 @@ const emptyGap = (): GapDraft => ({
   correct: 0,
 });
 
-/** Owner editor for the questions and artwork of the seven games on the home page. */
+const emptyPattern = (): PatternDraft => ({
+  sequence: "",
+  options: [
+    { en: "", ar: "" },
+    { en: "", ar: "" },
+    { en: "", ar: "" },
+    { en: "", ar: "" },
+  ],
+  correct: 0,
+});
+
+/** Owner editor for the questions and artwork of the ten games on the home page. */
 export function LandingGamesEditor({
   settings,
 }: {
@@ -301,6 +357,45 @@ export function LandingGamesEditor({
               ),
             }
           : item,
+      ),
+    }));
+
+  const patchScramble = (index: number, patch: Partial<ScrambleDraft>) =>
+    setDraft((current) => ({
+      ...current,
+      scramble: current.scramble.map((item, position) =>
+        position === index ? { ...item, ...patch } : item,
+      ),
+    }));
+
+  const patchPattern = (index: number, patch: Partial<PatternDraft>) =>
+    setDraft((current) => ({
+      ...current,
+      pattern: current.pattern.map((item, position) =>
+        position === index ? { ...item, ...patch } : item,
+      ),
+    }));
+
+  const patchPatternOption = (index: number, optionIndex: number, value: Partial<Phrase>) =>
+    setDraft((current) => ({
+      ...current,
+      pattern: current.pattern.map((item, position) =>
+        position === index
+          ? {
+              ...item,
+              options: item.options.map((option, at) =>
+                at === optionIndex ? { ...option, ...value } : option,
+              ),
+            }
+          : item,
+      ),
+    }));
+
+  const patchSort = (index: number, patch: Partial<SortDraft>) =>
+    setDraft((current) => ({
+      ...current,
+      sort: current.sort.map((item, position) =>
+        position === index ? { ...item, ...patch } : item,
       ),
     }));
 
@@ -959,6 +1054,228 @@ export function LandingGamesEditor({
           >
             <Plus className="size-3.5" aria-hidden />
             {t("admin.games.add_gap")}
+          </Button>
+        </div>
+      ) : null}
+
+      {tab === "scramble" ? (
+        <div className="space-y-2">
+          {draft.scramble.map((item, index) => (
+            <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+              <Input
+                dir="ltr"
+                value={item.wordEn}
+                placeholder={t("admin.games.scramble_word")}
+                onChange={(event) => patchScramble(index, { wordEn: event.target.value })}
+              />
+              <Input
+                value={item.meaningAr}
+                placeholder={t("admin.games.scramble_meaning")}
+                onChange={(event) => patchScramble(index, { meaningAr: event.target.value })}
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="text-destructive"
+                aria-label={t("common.delete")}
+                onClick={() =>
+                  setDraft((current) => ({
+                    ...current,
+                    scramble: current.scramble.filter((_, position) => position !== index),
+                  }))
+                }
+              >
+                <Trash2 className="size-4" aria-hidden />
+              </Button>
+            </div>
+          ))}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="gap-1.5"
+            onClick={() =>
+              setDraft((current) => ({
+                ...current,
+                scramble: [...current.scramble, { wordEn: "", meaningAr: "" }],
+              }))
+            }
+          >
+            <Plus className="size-3.5" aria-hidden />
+            {t("admin.games.add_word")}
+          </Button>
+        </div>
+      ) : null}
+
+      {tab === "pattern" ? (
+        <div className="space-y-3">
+          {draft.pattern.map((item, index) => (
+            <div key={index} className="rounded-2xl border border-border/70 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-bold">
+                  {t("teacher.games.question")} {index + 1}
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="gap-1 text-destructive"
+                  onClick={() =>
+                    setDraft((current) => ({
+                      ...current,
+                      pattern: current.pattern.filter((_, position) => position !== index),
+                    }))
+                  }
+                >
+                  <Trash2 className="size-3.5" aria-hidden />
+                  {t("common.delete")}
+                </Button>
+              </div>
+              <div className="mt-2">
+                <Input
+                  dir="ltr"
+                  value={item.sequence}
+                  placeholder={t("admin.games.pattern_sequence")}
+                  onChange={(event) => patchPattern(index, { sequence: event.target.value })}
+                />
+              </div>
+              <div className="mt-3 space-y-2">
+                {item.options.map((option, optionIndex) => (
+                  <div key={optionIndex} className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={item.correct === optionIndex}
+                      aria-label={t("teacher.games.correct")}
+                      onClick={() => patchPattern(index, { correct: optionIndex })}
+                      className={cn(
+                        "grid size-7 shrink-0 place-items-center rounded-full border text-[11px] font-black",
+                        item.correct === optionIndex
+                          ? "border-emerald-500 bg-emerald-500 text-white"
+                          : "border-border text-muted-foreground",
+                      )}
+                    >
+                      <Check className="size-3.5" aria-hidden />
+                    </button>
+                    <Input
+                      dir="ltr"
+                      value={option.en}
+                      placeholder={t("teacher.games.option_en")}
+                      onChange={(event) =>
+                        patchPatternOption(index, optionIndex, { en: event.target.value })
+                      }
+                    />
+                    <Input
+                      value={option.ar}
+                      placeholder={t("teacher.games.option_ar")}
+                      onChange={(event) =>
+                        patchPatternOption(index, optionIndex, { ar: event.target.value })
+                      }
+                    />
+                  </div>
+                ))}
+                {item.options.length < 4 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="gap-1.5"
+                    onClick={() =>
+                      patchPattern(index, { options: [...item.options, { en: "", ar: "" }] })
+                    }
+                  >
+                    <Plus className="size-3.5" aria-hidden />
+                    {t("teacher.games.add_option")}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          ))}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="gap-1.5"
+            onClick={() =>
+              setDraft((current) => ({
+                ...current,
+                pattern: [...current.pattern, emptyPattern()],
+              }))
+            }
+          >
+            <Plus className="size-3.5" aria-hidden />
+            {t("admin.games.add_pattern")}
+          </Button>
+        </div>
+      ) : null}
+
+      {tab === "sort" ? (
+        <div className="space-y-3">
+          {draft.sort.map((item, index) => (
+            <div key={index} className="rounded-2xl border border-border/70 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-bold">
+                  {t("teacher.games.question")} {index + 1}
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="gap-1 text-destructive"
+                  onClick={() =>
+                    setDraft((current) => ({
+                      ...current,
+                      sort: current.sort.filter((_, position) => position !== index),
+                    }))
+                  }
+                >
+                  <Trash2 className="size-3.5" aria-hidden />
+                  {t("common.delete")}
+                </Button>
+              </div>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <Input
+                  dir="ltr"
+                  value={item.wordEn}
+                  placeholder={t("admin.games.sort_word_en")}
+                  onChange={(event) => patchSort(index, { wordEn: event.target.value })}
+                />
+                <Input
+                  value={item.wordAr}
+                  placeholder={t("admin.games.sort_word_ar")}
+                  onChange={(event) => patchSort(index, { wordAr: event.target.value })}
+                />
+                <Input
+                  dir="ltr"
+                  value={item.categoryEn}
+                  placeholder={t("admin.games.sort_category_en")}
+                  onChange={(event) => patchSort(index, { categoryEn: event.target.value })}
+                />
+                <Input
+                  value={item.categoryAr}
+                  placeholder={t("admin.games.sort_category_ar")}
+                  onChange={(event) => patchSort(index, { categoryAr: event.target.value })}
+                />
+              </div>
+            </div>
+          ))}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="gap-1.5"
+            onClick={() =>
+              setDraft((current) => ({
+                ...current,
+                sort: [
+                  ...current.sort,
+                  { wordEn: "", wordAr: "", categoryEn: "", categoryAr: "" },
+                ],
+              }))
+            }
+          >
+            <Plus className="size-3.5" aria-hidden />
+            {t("admin.games.add_sort")}
           </Button>
         </div>
       ) : null}

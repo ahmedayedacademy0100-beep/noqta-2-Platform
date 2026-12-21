@@ -1,7 +1,14 @@
 import { DailyChallengeGame } from "@/components/student/DailyChallengeGame";
 import { SituationsGame } from "@/components/student/SituationsGame";
 import { GameArt, type LandingGameArtKey } from "@/components/landing/GameArt";
-import { GapFillGame, OddOneOutGame, SentenceGame } from "@/components/landing/ExtraGames";
+import {
+  GapFillGame,
+  OddOneOutGame,
+  PatternGame,
+  ScrambleGame,
+  SentenceGame,
+  SortGame,
+} from "@/components/landing/ExtraGames";
 import type { CopyFn } from "@/components/landing/LandingCopy";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,10 +24,13 @@ import { cn } from "@/lib/utils";
 import {
   Brain,
   CalendarCheck,
+  Hash,
+  ListChecks,
   ListOrdered,
   PenLine,
   RotateCcw,
   Shapes,
+  Shuffle,
   Sparkles,
   Timer,
   MessagesSquare,
@@ -71,6 +81,18 @@ export type LandingGameContent = {
     sentenceAr: string;
     options: { en: string; ar: string }[];
     correct: number;
+  }[];
+  scramble?: { wordEn: string; meaningAr: string }[];
+  pattern?: {
+    sequence: string;
+    options: { en: string; ar: string }[];
+    correct: number;
+  }[];
+  sort?: {
+    wordEn: string;
+    wordAr: string;
+    categoryEn: string;
+    categoryAr: string;
   }[];
 } | null;
 
@@ -583,6 +605,30 @@ export function GameShowcase({
       gradient: "from-nq-turquoise to-nq-yellow",
       meta: t("landing.games.gap.meta"),
     },
+    {
+      id: "scramble" as const,
+      title: t("landing.games.scramble.title"),
+      body: t("landing.games.scramble.body"),
+      icon: Shuffle,
+      gradient: "from-nq-yellow to-nq-blue",
+      meta: t("landing.games.scramble.meta"),
+    },
+    {
+      id: "pattern" as const,
+      title: t("landing.games.pattern.title"),
+      body: t("landing.games.pattern.body"),
+      icon: Hash,
+      gradient: "from-nq-coral to-nq-yellow",
+      meta: t("landing.games.pattern.meta"),
+    },
+    {
+      id: "sort" as const,
+      title: t("landing.games.sort.title"),
+      body: t("landing.games.sort.body"),
+      icon: ListChecks,
+      gradient: "from-nq-blue to-nq-violet",
+      meta: t("landing.games.sort.meta"),
+    },
   ];
 
   const active = games.find((game) => game.id === open);
@@ -641,6 +687,9 @@ export function GameShowcase({
           {open === "sentence" ? <SentenceGame items={content?.sentence} /> : null}
           {open === "odd" ? <OddOneOutGame items={content?.odd} /> : null}
           {open === "gap" ? <GapFillGame items={content?.gap} /> : null}
+          {open === "scramble" ? <ScrambleGame items={content?.scramble} /> : null}
+          {open === "pattern" ? <PatternGame items={content?.pattern} /> : null}
+          {open === "sort" ? <SortGame items={content?.sort} /> : null}
         </DialogContent>
       </Dialog>
     </>

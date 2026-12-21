@@ -1,19 +1,35 @@
 import { AdSlot } from "@/components/app/AdSlot";
 import { SiteShell } from "@/components/landing/SiteShell";
-import { MemoryGame, SprintGame } from "@/components/landing/MiniGames";
+import { MemoryGame, SprintGame, type LandingGameContent } from "@/components/landing/MiniGames";
+import {
+  GapFillGame,
+  OddOneOutGame,
+  PatternGame,
+  ScrambleGame,
+  SentenceGame,
+  SortGame,
+} from "@/components/landing/ExtraGames";
 import { DailyChallengeGame } from "@/components/student/DailyChallengeGame";
 import { SituationsGame } from "@/components/student/SituationsGame";
 import { Button } from "@/components/ui/button";
+import { api } from "@/convex/_generated/api";
 import { useI18n } from "@/i18n";
 import { usePageMeta } from "@/lib/page-meta";
 import { cn } from "@/lib/utils";
+import { useQuery } from "convex/react";
 import {
   ArrowRight,
   Brain,
   CalendarCheck,
   Gauge,
+  Hash,
   Languages,
+  ListChecks,
+  ListOrdered,
+  PenLine,
   Play,
+  Shapes,
+  Shuffle,
   Sparkles,
   Timer,
   X,
@@ -22,7 +38,17 @@ import {
 import { useState } from "react";
 import { Link } from "react-router";
 
-type GameId = "situations" | "daily" | "memory" | "sprint";
+type GameId =
+  | "situations"
+  | "daily"
+  | "memory"
+  | "sprint"
+  | "sentence"
+  | "odd"
+  | "gap"
+  | "scramble"
+  | "pattern"
+  | "sort";
 
 const SITE = "https://www.qatret-zahra.shop";
 
@@ -34,6 +60,9 @@ const SITE = "https://www.qatret-zahra.shop";
 export default function Games() {
   const { pick, lang } = useI18n();
   const [active, setActive] = useState<GameId | null>(null);
+  const status = useQuery(api.profiles.platformStatus);
+  const content = (status?.settings?.landing?.landingGames ?? null) as LandingGameContent;
+  const images = status?.settings?.landing?.landingGameImages ?? null;
 
   usePageMeta(
     pick(
@@ -41,8 +70,8 @@ export default function Games() {
       "ألعاب تعليمية مجانية لكل الأعمار | أكاديمية بيّنة",
     ),
     pick(
-      "Play free bilingual learning games in your browser: real-life English situations, a daily challenge, a memory game and a 45-second speed quiz. No account needed and open to all ages.",
-      "العب ألعابًا تعليمية مجانية ثنائية اللغة في متصفحك: مواقف إنجليزية من الحياة اليومية، وتحدٍّ يومي، ولعبة ذاكرة، واختبار سرعة في ٤٥ ثانية. بدون حساب ومتاحة لكل الأعمار.",
+      "Play ten free bilingual learning games in your browser: real-life English situations, a daily challenge, memory match, a 45-second speed quiz, sentence builder, odd one out, fill the gap, word scramble, number patterns and word sort. No account needed and open to all ages.",
+      "العب عشر ألعاب تعليمية مجانية ثنائية اللغة في متصفحك: مواقف إنجليزية من الحياة اليومية، وتحدٍّ يومي، ولعبة ذاكرة، واختبار سرعة في ٤٥ ثانية، وترتيب الجملة، والكلمة الشاذة، وإكمال الفراغ، وترتيب الحروف، وتالي الأعداد، وتصنيف الكلمة. بدون حساب ومتاحة لكل الأعمار.",
     ),
   );
 
@@ -103,6 +132,78 @@ export default function Games() {
       category: pick("Speed", "السرعة"),
       meta: pick("45 seconds · mixed subjects", "٤٥ ثانية · مواد متنوعة"),
     },
+    {
+      id: "sentence",
+      title: pick("Sentence builder", "رتّب الجملة"),
+      body: pick(
+        "Rebuild everyday English sentences from shuffled words — the Arabic meaning keeps you on track.",
+        "أعد بناء جمل إنجليزية يومية من كلمات مبعثرة — والمعنى العربي يرشدك خطوة بخطوة.",
+      ),
+      icon: ListOrdered,
+      gradient: "from-nq-blue via-nq-turquoise to-nq-blue",
+      category: pick("Language", "اللغة"),
+      meta: pick("Word order · 2 min", "ترتيب الكلمات · دقيقتان"),
+    },
+    {
+      id: "odd",
+      title: pick("Odd one out", "الكلمة الشاذة"),
+      body: pick(
+        "Spot the word that does not belong with the rest of the group.",
+        "اكتشف الكلمة التي لا تنتمي إلى بقية المجموعة.",
+      ),
+      icon: Shapes,
+      gradient: "from-nq-violet via-nq-coral to-nq-yellow",
+      category: pick("Vocabulary", "المفردات"),
+      meta: pick("Vocabulary logic · 2 min", "منطق المفردات · دقيقتان"),
+    },
+    {
+      id: "gap",
+      title: pick("Fill the gap", "أكمل الفراغ"),
+      body: pick(
+        "Choose the missing word that makes each sentence grammatically correct.",
+        "اختر الكلمة الناقصة التي تجعل الجملة صحيحة نحويًا.",
+      ),
+      icon: PenLine,
+      gradient: "from-nq-turquoise via-nq-blue to-nq-yellow",
+      category: pick("Grammar", "القواعد"),
+      meta: pick("Grammar in context · 2 min", "قواعد في سياق · دقيقتان"),
+    },
+    {
+      id: "scramble",
+      title: pick("Word scramble", "ترتيب الحروف"),
+      body: pick(
+        "Unscramble the letters and build the English word that matches each Arabic meaning.",
+        "أعد ترتيب الحروف واكتب الكلمة الإنجليزية التي تطابق كل معنى عربي.",
+      ),
+      icon: Shuffle,
+      gradient: "from-nq-yellow via-nq-coral to-nq-blue",
+      category: pick("Spelling", "التهجئة"),
+      meta: pick("Spelling · 2 min", "تهجئة · دقيقتان"),
+    },
+    {
+      id: "pattern",
+      title: pick("Number patterns", "تالي الأعداد"),
+      body: pick(
+        "Read each number sequence and choose the number that comes next.",
+        "اقرأ كل متتالية من الأعداد واختر العدد الذي يأتي بعدها.",
+      ),
+      icon: Hash,
+      gradient: "from-nq-coral via-nq-yellow to-nq-blue",
+      category: pick("Math", "الرياضيات"),
+      meta: pick("Number sense · 2 min", "إحساس عددي · دقيقتان"),
+    },
+    {
+      id: "sort",
+      title: pick("Word sort", "صنّف الكلمة"),
+      body: pick(
+        "Read each word and pick the group it belongs to — animals, planets, verbs and more.",
+        "اقرأ كل كلمة واختر المجموعة التي تنتمي إليها — حيوانات وكواكب وأفعال وغيرها.",
+      ),
+      icon: ListChecks,
+      gradient: "from-nq-blue via-nq-violet to-nq-coral",
+      category: pick("Classification", "التصنيف"),
+      meta: pick("Classification · 2 min", "تصنيف · دقيقتان"),
+    },
   ];
 
   const activeGame = games.find((game) => game.id === active) ?? null;
@@ -110,13 +211,10 @@ export default function Games() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
-    name: pick(
-      "Free learning games | Bayyina Academy",
-      "ألعاب تعليمية مجانية | أكاديمية بيّنة",
-    ),
+    name: pick("Free learning games | Bayyina Academy", "ألعاب تعليمية مجانية | أكاديمية بيّنة"),
     description: pick(
-      "Free browser learning games for all ages: English situations, daily challenge, memory match and speed sprint.",
-      "ألعاب تعليمية مجانية في المتصفح لكل الأعمار: مواقف إنجليزية، وتحدٍّ يومي، ولعبة ذاكرة، وسباق سرعة.",
+      "Ten free browser learning games for all ages: English situations, daily challenge, memory match, speed sprint, sentence builder, odd one out, fill the gap, word scramble, number patterns and word sort.",
+      "عشر ألعاب تعليمية مجانية في المتصفح لكل الأعمار: مواقف إنجليزية، وتحدٍّ يومي، ولعبة ذاكرة، وسباق سرعة، وترتيب الجملة، والكلمة الشاذة، وإكمال الفراغ، وترتيب الحروف، وتالي الأعداد، وتصنيف الكلمة.",
     ),
     url: `${SITE}/games`,
     inLanguage: lang === "ar" ? "ar" : "en",
@@ -172,15 +270,15 @@ export default function Games() {
           </h1>
           <p className="mt-4 max-w-2xl text-sm leading-7 text-white/75 sm:text-base sm:leading-8">
             {pick(
-              "Four short games in Arabic and English that run in your browser: real-life situations, a daily challenge, a memory match and a 45-second speed sprint. No account, no sign-in, no age limit.",
-              "أربع ألعاب قصيرة بالعربية والإنجليزية تعمل في متصفحك: مواقف من الحياة اليومية، وتحدٍّ يومي، ولعبة ذاكرة، وسباق سرعة في ٤٥ ثانية. بلا حساب ولا تسجيل دخول ولا حد للعمر.",
+              "Ten short games in Arabic and English that run in your browser: real-life situations, a daily challenge, memory match, a speed sprint, sentence builder, odd one out, fill the gap, word scramble, number patterns and word sort. No account, no sign-in, no age limit.",
+              "عشر ألعاب قصيرة بالعربية والإنجليزية تعمل في متصفحك: مواقف من الحياة اليومية، وتحدٍّ يومي، ولعبة ذاكرة، وسباق سرعة، وترتيب الجملة، والكلمة الشاذة، وإكمال الفراغ، وترتيب الحروف، وتالي الأعداد، وتصنيف الكلمة. بلا حساب ولا تسجيل دخول ولا حد للعمر.",
             )}
           </p>
         </div>
       </section>
 
       <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 xl:max-w-7xl">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {games.map((game) => (
             <article
               key={game.id}
@@ -193,9 +291,24 @@ export default function Games() {
                   game.gradient,
                 )}
               >
-                <span className="relative grid size-16 place-items-center rounded-2xl border border-white/30 bg-white/15 text-white shadow-[0_20px_40px_-20px_rgb(0_0_0/0.7)] backdrop-blur-sm">
-                  <game.icon className="size-8" aria-hidden />
-                </span>
+                {images?.[game.id] ? (
+                  <>
+                    <img
+                      src={images[game.id]}
+                      alt=""
+                      loading="lazy"
+                      className="absolute inset-0 size-full object-cover"
+                    />
+                    <span
+                      aria-hidden
+                      className="absolute inset-0 bg-gradient-to-t from-black/45 via-black/5 to-transparent"
+                    />
+                  </>
+                ) : (
+                  <span className="relative grid size-16 place-items-center rounded-2xl border border-white/30 bg-white/15 text-white shadow-[0_20px_40px_-20px_rgb(0_0_0/0.7)] backdrop-blur-sm">
+                    <game.icon className="size-8" aria-hidden />
+                  </span>
+                )}
                 <span className="absolute end-3 top-3 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur">
                   {game.category}
                 </span>
@@ -251,10 +364,25 @@ export default function Games() {
                 {pick("Close", "إغلاق")}
               </Button>
             </div>
-            {active === "situations" ? <SituationsGame /> : null}
-            {active === "daily" ? <DailyChallengeGame /> : null}
-            {active === "memory" ? <MemoryGame /> : null}
-            {active === "sprint" ? <SprintGame /> : null}
+            {active === "situations" ? <SituationsGame situations={content?.situations} /> : null}
+            {active === "daily" ? <DailyChallengeGame phrases={content?.daily} /> : null}
+            {active === "memory" ? <MemoryGame pairs={content?.memory} /> : null}
+            {active === "sprint" ? (
+              <SprintGame
+                bank={content?.sprint?.map((question) => ({
+                  en: question.promptEn,
+                  ar: question.promptAr,
+                  options: question.options,
+                  correct: question.correct,
+                }))}
+              />
+            ) : null}
+            {active === "sentence" ? <SentenceGame items={content?.sentence} /> : null}
+            {active === "odd" ? <OddOneOutGame items={content?.odd} /> : null}
+            {active === "gap" ? <GapFillGame items={content?.gap} /> : null}
+            {active === "scramble" ? <ScrambleGame items={content?.scramble} /> : null}
+            {active === "pattern" ? <PatternGame items={content?.pattern} /> : null}
+            {active === "sort" ? <SortGame items={content?.sort} /> : null}
           </section>
         ) : (
           <p className="mt-6 text-center text-xs text-muted-foreground">

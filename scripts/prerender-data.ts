@@ -149,10 +149,10 @@ export function buildPages(): PrerenderPage[] {
     path: "/games",
     title: "ألعاب تعليمية مجانية لكل الأعمار | أكاديمية بيّنة",
     description:
-      "Play free bilingual learning games in your browser: real-life English situations, a daily challenge, a memory game and a 45-second speed quiz. No account needed and open to all ages.",
+      "Play ten free bilingual learning games in your browser: real-life English situations, a daily challenge, memory match, a 45-second speed quiz, sentence builder, odd one out, fill the gap, word scramble, number patterns and word sort. No account needed and open to all ages.",
     heading: "تعلّم باللعب — مجانًا للجميع",
     intro:
-      "أربع ألعاب قصيرة بالعربية والإنجليزية تعمل في متصفحك: مواقف من الحياة اليومية، وتحدٍّ يومي، ولعبة ذاكرة، وسباق سرعة في ٤٥ ثانية. بلا حساب ولا تسجيل دخول ولا حد للعمر.",
+      "عشر ألعاب قصيرة بالعربية والإنجليزية تعمل في متصفحك: مواقف من الحياة اليومية، وتحدٍّ يومي، ولعبة ذاكرة، وسباق سرعة في ٤٥ ثانية، وترتيب الجملة، والكلمة الشاذة، وإكمال الفراغ، وترتيب الحروف، وتالي الأعداد، وتصنيف الكلمة. بلا حساب ولا تسجيل دخول ولا حد للعمر.",
     bodyHtml:
       "<h2>الألعاب المتاحة</h2><ul>" +
       [
@@ -160,6 +160,12 @@ export function buildPages(): PrerenderPage[] {
         ["تحدّي اليوم", "خمسة أسئلة سريعة تتغير كل يوم للجميع."],
         ["لعبة الذاكرة", "طابق كل كلمة عربية مع مقابلها الإنجليزي عبر قلب البطاقات."],
         ["سباق السرعة", "٤٥ ثانية من الأسئلة المتنوعة بالعربية والإنجليزية."],
+        ["رتّب الجملة", "أعد بناء جمل إنجليزية يومية من كلمات مبعثرة."],
+        ["الكلمة الشاذة", "اكتشف الكلمة التي لا تنتمي إلى بقية المجموعة."],
+        ["أكمل الفراغ", "اختر الكلمة الناقصة التي تجعل الجملة صحيحة نحويًا."],
+        ["ترتيب الحروف", "رتّب الحروف لتكوين الكلمة الإنجليزية التي تطابق المعنى العربي."],
+        ["تالي الأعداد", "اقرأ متتالية الأعداد واختر العدد الذي يأتي بعدها."],
+        ["صنّف الكلمة", "اقرأ الكلمة واختر المجموعة التي تنتمي إليها."],
       ]
         .map(([name, text]) => `<li><strong>${esc(name)}</strong>: ${esc(text)}</li>`)
         .join("") +

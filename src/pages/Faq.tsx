@@ -40,8 +40,8 @@ const GROUPS: { titleEn: string; titleAr: string; items: FaqItem[] }[] = [
       {
         qEn: "Are there free games I can play without an account?",
         qAr: "هل توجد ألعاب مجانية ألعبها بدون حساب؟",
-        aEn: "Yes. The free games page has four short bilingual games — real-life situations, a daily challenge, a memory match and a 45-second speed sprint. All of them run in your browser for every age, with no account and no sign-in, and your scores stay on your device.",
-        aAr: "نعم. صفحة الألعاب المجانية فيها أربع ألعاب قصيرة ثنائية اللغة — مواقف من الحياة اليومية، وتحدٍّ يومي، ولعبة ذاكرة، وسباق سرعة في ٤٥ ثانية. كلها تعمل في متصفحك ولكل الأعمار، بلا حساب ولا تسجيل دخول، وتبقى نتائجك على جهازك.",
+        aEn: "Yes. The free games page has ten short bilingual games — real-life situations, a daily challenge, a memory match, a 45-second speed sprint, sentence builder, odd one out, fill the gap, word scramble, number patterns and word sort. All of them run in your browser for every age, with no account and no sign-in, and your scores stay on your device.",
+        aAr: "نعم. صفحة الألعاب المجانية فيها عشر ألعاب قصيرة ثنائية اللغة — مواقف من الحياة اليومية، وتحدٍّ يومي، ولعبة ذاكرة، وسباق سرعة في ٤٥ ثانية، وترتيب الجملة، والكلمة الشاذة، وأكمل الفراغ، وترتيب الحروف، وتالي الأعداد، وتصنيف الكلمة. كلها تعمل في متصفحك ولكل الأعمار، بلا حساب ولا تسجيل دخول، وتبقى نتائجك على جهازك.",
       },
     ],
   },

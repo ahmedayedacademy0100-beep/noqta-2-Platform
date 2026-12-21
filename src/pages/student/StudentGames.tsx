@@ -1,6 +1,14 @@
 import { PageHeader, Reveal } from "@/components/app/ui";
 import { TiltCard } from "@/components/app/TiltCard";
-import { MemoryGame, SprintGame } from "@/components/landing/MiniGames";
+import { MemoryGame, SprintGame, type LandingGameContent } from "@/components/landing/MiniGames";
+import {
+  GapFillGame,
+  OddOneOutGame,
+  PatternGame,
+  ScrambleGame,
+  SentenceGame,
+  SortGame,
+} from "@/components/landing/ExtraGames";
 import { ClassGamePlayer } from "@/components/student/ClassGamePlayer";
 import { typeKey as gameTypeKey } from "@/components/teacher/gameTemplates";
 import { DailyChallengeGame } from "@/components/student/DailyChallengeGame";
@@ -22,9 +30,15 @@ import {
   Brain,
   CalendarCheck,
   Gauge,
+  Hash,
   Languages,
+  ListChecks,
+  ListOrdered,
   Loader2,
+  PenLine,
   Play,
+  Shapes,
+  Shuffle,
   Sparkles,
   Timer,
   Trophy,
@@ -35,13 +49,25 @@ import { useState } from "react";
 
 const SPRINT_BEST_KEY = "nq.game.sprint.best";
 
-type GameId = "memory" | "sprint" | "situations" | "daily";
+type GameId =
+  | "memory"
+  | "sprint"
+  | "situations"
+  | "daily"
+  | "sentence"
+  | "odd"
+  | "gap"
+  | "scramble"
+  | "pattern"
+  | "sort";
 
 export default function StudentGames() {
   const { t, pick, formatNumber } = useI18n();
   const [open, setOpen] = useState<GameId | null>(null);
   const [activeClassGame, setActiveClassGame] = useState<Id<"class_games"> | null>(null);
   const classGames = useQuery(api.games.myClassGames, {});
+  const status = useQuery(api.profiles.platformStatus);
+  const content = (status?.settings?.landing?.landingGames ?? null) as LandingGameContent;
   const [sprintBest, setSprintBest] = useState<number | null>(() => {
     try {
       const stored = window.localStorage.getItem(SPRINT_BEST_KEY);
@@ -129,7 +155,81 @@ export default function StudentGames() {
           ? t("games.best_none")
           : `${formatNumber(sprintBest)} ${t("landing.games.score")}`,
     },
+    {
+      id: "sentence",
+      title: t("landing.games.sentence.title"),
+      body: t("landing.games.sentence.body"),
+      icon: ListOrdered,
+      gradient: "from-nq-blue via-nq-turquoise to-nq-blue",
+      glow: "nq-glow-blue",
+      category: t("games.category.language"),
+      difficulty: t("games.difficulty.easy"),
+      meta: pick("Word order · 2 min", "ترتيب الكلمات · دقيقتان"),
+      best: t("games.best_none"),
+    },
+    {
+      id: "odd",
+      title: t("landing.games.odd.title"),
+      body: t("landing.games.odd.body"),
+      icon: Shapes,
+      gradient: "from-nq-violet via-nq-coral to-nq-yellow",
+      glow: "nq-glow-violet",
+      category: t("games.category.language"),
+      difficulty: t("games.difficulty.easy"),
+      meta: pick("Vocabulary logic · 2 min", "منطق المفردات · دقيقتان"),
+      best: t("games.best_none"),
+    },
+    {
+      id: "gap",
+      title: t("landing.games.gap.title"),
+      body: t("landing.games.gap.body"),
+      icon: PenLine,
+      gradient: "from-nq-turquoise via-nq-blue to-nq-yellow",
+      glow: "nq-glow-blue",
+      category: t("games.category.language"),
+      difficulty: t("games.difficulty.medium"),
+      meta: pick("Grammar in context · 2 min", "قواعد في سياق · دقيقتان"),
+      best: t("games.best_none"),
+    },
+    {
+      id: "scramble",
+      title: t("landing.games.scramble.title"),
+      body: t("landing.games.scramble.body"),
+      icon: Shuffle,
+      gradient: "from-nq-yellow via-nq-coral to-nq-blue",
+      glow: "nq-glow-gold",
+      category: t("games.category.language"),
+      difficulty: t("games.difficulty.easy"),
+      meta: pick("Spelling · 2 min", "تهجئة · دقيقتان"),
+      best: t("games.best_none"),
+    },
+    {
+      id: "pattern",
+      title: t("landing.games.pattern.title"),
+      body: t("landing.games.pattern.body"),
+      icon: Hash,
+      gradient: "from-nq-coral via-nq-yellow to-nq-blue",
+      glow: "nq-glow-gold",
+      category: t("games.category.speed"),
+      difficulty: t("games.difficulty.medium"),
+      meta: pick("Number sense · 2 min", "إحساس عددي · دقيقتان"),
+      best: t("games.best_none"),
+    },
+    {
+      id: "sort",
+      title: t("landing.games.sort.title"),
+      body: t("landing.games.sort.body"),
+      icon: ListChecks,
+      gradient: "from-nq-blue via-nq-violet to-nq-coral",
+      glow: "nq-glow-violet",
+      category: t("games.category.language"),
+      difficulty: t("games.difficulty.easy"),
+      meta: pick("Classification · 2 min", "تصنيف · دقيقتان"),
+      best: t("games.best_none"),
+    },
   ];
+
+  const activeGameMeta = games.find((game) => game.id === open) ?? null;
 
   return (
     <div className="space-y-6">
@@ -279,29 +379,28 @@ export default function StudentGames() {
       <Dialog open={open !== null} onOpenChange={(value) => !value && closeGame()}>
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>
-              {open === "memory"
-                ? t("landing.games.memory.title")
-                : open === "sprint"
-                  ? t("landing.games.sprint.title")
-                  : open === "situations"
-                    ? t("games.situations.title")
-                    : t("games.daily.title")}
-            </DialogTitle>
-            <DialogDescription>
-              {open === "memory"
-                ? t("landing.games.memory.body")
-                : open === "sprint"
-                  ? t("landing.games.sprint.body")
-                  : open === "situations"
-                    ? t("games.situations.body")
-                    : t("games.daily.body")}
-            </DialogDescription>
+            <DialogTitle>{activeGameMeta?.title}</DialogTitle>
+            <DialogDescription>{activeGameMeta?.body}</DialogDescription>
           </DialogHeader>
-          {open === "memory" ? <MemoryGame /> : null}
-          {open === "sprint" ? <SprintGame /> : null}
-          {open === "situations" ? <SituationsGame /> : null}
-          {open === "daily" ? <DailyChallengeGame /> : null}
+          {open === "memory" ? <MemoryGame pairs={content?.memory} /> : null}
+          {open === "sprint" ? (
+            <SprintGame
+              bank={content?.sprint?.map((question) => ({
+                en: question.promptEn,
+                ar: question.promptAr,
+                options: question.options,
+                correct: question.correct,
+              }))}
+            />
+          ) : null}
+          {open === "situations" ? <SituationsGame situations={content?.situations} /> : null}
+          {open === "daily" ? <DailyChallengeGame phrases={content?.daily} /> : null}
+          {open === "sentence" ? <SentenceGame items={content?.sentence} /> : null}
+          {open === "odd" ? <OddOneOutGame items={content?.odd} /> : null}
+          {open === "gap" ? <GapFillGame items={content?.gap} /> : null}
+          {open === "scramble" ? <ScrambleGame items={content?.scramble} /> : null}
+          {open === "pattern" ? <PatternGame items={content?.pattern} /> : null}
+          {open === "sort" ? <SortGame items={content?.sort} /> : null}
         </DialogContent>
       </Dialog>
 

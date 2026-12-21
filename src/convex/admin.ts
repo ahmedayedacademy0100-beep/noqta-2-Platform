@@ -798,7 +798,7 @@ export const updateSettings = mutation({
     landingSubtitleAr: v.optional(v.string()),
     landingCtaEn: v.optional(v.string()),
     landingCtaAr: v.optional(v.string()),
-    /** Owner-edited questions for the four landing-page games. */
+    /** Owner-edited questions for the ten landing-page games. */
     landingGames: v.optional(
       v.object({
         memory: v.optional(v.array(v.object({ left: v.string(), right: v.string() }))),
@@ -845,6 +845,28 @@ export const updateSettings = mutation({
             }),
           ),
         ),
+        scramble: v.optional(
+          v.array(v.object({ wordEn: v.string(), meaningAr: v.string() })),
+        ),
+        pattern: v.optional(
+          v.array(
+            v.object({
+              sequence: v.string(),
+              options: v.array(v.object({ en: v.string(), ar: v.string() })),
+              correct: v.number(),
+            }),
+          ),
+        ),
+        sort: v.optional(
+          v.array(
+            v.object({
+              wordEn: v.string(),
+              wordAr: v.string(),
+              categoryEn: v.string(),
+              categoryAr: v.string(),
+            }),
+          ),
+        ),
       }),
     ),
     /** Owner-supplied artwork (image URL) for each landing game card. */
@@ -857,6 +879,9 @@ export const updateSettings = mutation({
         sentence: v.optional(v.string()),
         odd: v.optional(v.string()),
         gap: v.optional(v.string()),
+        scramble: v.optional(v.string()),
+        pattern: v.optional(v.string()),
+        sort: v.optional(v.string()),
       }),
     ),
     landingSections: v.optional(
@@ -1126,12 +1151,50 @@ export const updateSettings = mutation({
           })
           .filter((item) => item.sentenceEn.length > 0 && item.options.length >= 2)
           .slice(0, 20),
+        scramble: (games.scramble ?? [])
+          .map((item) => ({ wordEn: item.wordEn.trim(), meaningAr: item.meaningAr.trim() }))
+          .filter((item) => item.wordEn.replace(/\s+/g, "").length >= 2 && item.meaningAr.length > 0)
+          .slice(0, 20),
+        pattern: (games.pattern ?? [])
+          .map((item) => {
+            const options = item.options
+              .map((option) => ({ en: option.en.trim(), ar: option.ar.trim() }))
+              .filter((option) => option.en.length > 0 || option.ar.length > 0)
+              .slice(0, 4);
+            return {
+              sequence: item.sequence.trim(),
+              options,
+              correct: item.correct >= 0 && item.correct < options.length ? item.correct : 0,
+            };
+          })
+          .filter((item) => item.sequence.length > 0 && item.options.length >= 2)
+          .slice(0, 20),
+        sort: (games.sort ?? [])
+          .map((item) => ({
+            wordEn: item.wordEn.trim(),
+            wordAr: item.wordAr.trim(),
+            categoryEn: item.categoryEn.trim(),
+            categoryAr: item.categoryAr.trim(),
+          }))
+          .filter((item) => item.wordEn.length > 0 && item.categoryEn.length > 0)
+          .slice(0, 30),
       };
     }
     if (args.landingGameImages !== undefined) {
       const images = args.landingGameImages;
       const cleaned: Record<string, string | undefined> = {};
-      for (const key of ["memory", "sprint", "situations", "daily", "sentence", "odd", "gap"] as const) {
+      for (const key of [
+        "memory",
+        "sprint",
+        "situations",
+        "daily",
+        "sentence",
+        "odd",
+        "gap",
+        "scramble",
+        "pattern",
+        "sort",
+      ] as const) {
         const value = (images[key] ?? "").trim();
         if (value.length > 800) {
           deny(
