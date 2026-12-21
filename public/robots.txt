@@ -9,7 +9,6 @@ Disallow: /assessments/
 Disallow: /results/
 Disallow: /homework
 Disallow: /progress
-Disallow: /games
 Disallow: /achievements
 Disallow: /notifications
 Disallow: /profile
