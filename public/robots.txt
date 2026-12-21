@@ -1,0 +1,21 @@
+# Bayyina Academy — public pages are open to readers and to advertising
+# crawlers; signed-in areas are not.
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /admin/
+Disallow: /teacher/
+Disallow: /assessments/
+Disallow: /results/
+Disallow: /homework
+Disallow: /progress
+Disallow: /games
+Disallow: /achievements
+Disallow: /notifications
+Disallow: /profile
+Disallow: /onboarding
+
+User-agent: Mediapartners-Google
+Allow: /
+
+Sitemap: https://www.qatret-zahra.shop/sitemap.xml

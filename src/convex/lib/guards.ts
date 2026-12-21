@@ -306,8 +306,8 @@ export async function getSettingsRow(
 
 export function defaultsForSettings() {
   return {
-    schoolNameEn: "Noqta Academy",
-    schoolNameAr: "أكاديمية نُقطة",
+    schoolNameEn: "Bayyina Academy",
+    schoolNameAr: "أكاديمية بيّنة",
     defaultLanguage: "en" as const,
     gradingScale: DEFAULT_GRADING_SCALE,
     defaultPassThreshold: 60,

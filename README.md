@@ -296,9 +296,10 @@ When using convex, make sure:
 
 # Noqta | نُقطة — the product built on this template
 
-A bilingual (Arabic/English) assessment and homework platform for middle-school
-students aged 12–15, with three portals: **Student**, **Teacher** and **Super
-Admin**. Everything below is implemented against the live Convex deployment in
+A bilingual (Arabic/English) assessment and homework platform for schools and
+learners of all ages, with three portals: **Student**, **Teacher** and **Super
+Admin** — plus a free public practice-test library at `/practice` open to
+everyone of every age with no account. Everything below is implemented against the live Convex deployment in
 this project — schema, authorization, grading, autosave, versioning and audit —
 not mocked in the browser.
 

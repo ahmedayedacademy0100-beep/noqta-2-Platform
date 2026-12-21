@@ -29,7 +29,7 @@ import { api } from "@/convex/_generated/api";
 import { useI18n } from "@/i18n";
 import { fromDateInputValue } from "@/lib/format";
 import { useMutation, useQuery } from "convex/react";
-import { ClipboardList, Loader2, Plus, Search } from "lucide-react";
+import { ClipboardList, Loader2, Plus, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
@@ -44,9 +44,15 @@ export default function TeacherAssessments() {
     status: status === "all" ? undefined : (status as never),
   });
   const create = useMutation(api.assessments.create);
+  const removeAssessment = useMutation(api.assessments.removeAssessment);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: string;
+    title: string;
+    attempts: number;
+  } | null>(null);
 
   const handleCreate = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -74,6 +80,20 @@ export default function TeacherAssessments() {
       });
       setOpen(false);
       navigate(`/teacher/assessments/${result.id}`);
+    } catch (cause) {
+      setError(cause);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await removeAssessment({ assessmentId: deleteTarget.id as never });
+      setDeleteTarget(null);
     } catch (cause) {
       setError(cause);
     } finally {
@@ -359,6 +379,22 @@ export default function TeacherAssessments() {
                           {t("teacher.analytics.title")}
                         </Link>
                       </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        disabled={busy}
+                        onClick={() =>
+                          setDeleteTarget({
+                            id: row._id,
+                            title: pick(row.titleEn, row.titleAr),
+                            attempts: row.attempts,
+                          })
+                        }
+                      >
+                        <Trash2 className="size-3.5" aria-hidden />
+                        {t("teacher.assessments.delete")}
+                      </Button>
                     </div>
                   </td>
                 </tr>
@@ -367,6 +403,44 @@ export default function TeacherAssessments() {
           </table>
         </div>
       )}
+
+      <Dialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => setDeleteTarget(open ? deleteTarget : null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("teacher.assessments.delete_title")}</DialogTitle>
+            <DialogDescription>
+              {t("teacher.assessments.delete_body")}
+            </DialogDescription>
+          </DialogHeader>
+          <p className="rounded-xl bg-destructive/10 p-3 text-sm leading-6 text-destructive">
+            {deleteTarget?.title}
+            {deleteTarget && deleteTarget.attempts > 0
+              ? ` · ${deleteTarget.attempts} ${t("teacher.submissions")}`
+              : ""}
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={busy}
+              className="gap-2"
+              onClick={() => void handleDelete()}
+            >
+              {busy ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <Trash2 className="size-4" aria-hidden />
+              )}
+              {t("teacher.assessments.delete")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

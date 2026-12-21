@@ -11,8 +11,8 @@ import { api } from "@/convex/_generated/api";
 import { useAuth } from "@/hooks/use-auth";
 import { useProfile } from "@/hooks/use-profile";
 import { useI18n } from "@/i18n";
+import { withAuthRetry } from "@/lib/auth-retry";
 import { describeError } from "@/lib/errors";
-import { ConvexError } from "convex/values";
 import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
 import {
   AlertCircle,
@@ -32,25 +32,6 @@ type Mode =
   | "forgot"
   | "resetPassword";
 
-/** Convex Auth state can lag a moment behind the sign-in response. */
-async function withAuthRetry<T>(action: () => Promise<T>): Promise<T> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    try {
-      return await action();
-    } catch (error) {
-      const code =
-        error instanceof ConvexError
-          ? (error.data as { code?: string } | undefined)?.code
-          : undefined;
-      if (code !== "UNAUTHENTICATED") throw error;
-      lastError = error;
-      await new Promise((resolve) => setTimeout(resolve, 600));
-    }
-  }
-  throw lastError;
-}
-
 export default function AuthPage() {
   const { t, lang, pick } = useI18n();
   const { signIn } = useAuth();
@@ -60,7 +41,6 @@ export default function AuthPage() {
   const bootstrapAdmin = useMutation(api.setup.bootstrapAdmin);
   const setMyPassword = useAction(api.accounts.setMyPassword);
   const completeRegistration = useMutation(api.profiles.completeStudentRegistration);
-  const redeemInvite = useMutation(api.profiles.redeemInviteCode);
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const returnTo = params.get("returnTo") ?? "/dashboard";
@@ -128,12 +108,9 @@ export default function AuthPage() {
       const email = String(data.get("email") ?? "").trim().toLowerCase();
       const password = String(data.get("password") ?? "");
       const code = String(data.get("code") ?? "").trim();
-      const useInvite = data.get("useInvite") === "on";
       await signIn("password", { email, password, flow: "signUp", name });
       await withAuthRetry(() =>
-        useInvite
-          ? redeemInvite({ name, code, language: lang })
-          : completeRegistration({ name, classCode: code, language: lang }),
+        completeRegistration({ name, classCode: code, language: lang }),
       );
       navigate("/dashboard", { replace: true });
     });
@@ -355,7 +332,7 @@ export default function AuthPage() {
                 <Field label={t("auth.email")} required>
                   <Input name="email" type="email" autoComplete="email" required />
                 </Field>
-                <Field label={t("auth.password")} required hint="8+ characters">
+                <Field label={t("auth.password")} required hint={t("auth.password_hint")}>
                   <Input
                     name="password"
                     type="password"
@@ -372,14 +349,6 @@ export default function AuthPage() {
                     required
                   />
                 </Field>
-                <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <input
-                    type="checkbox"
-                    name="useInvite"
-                    className="size-4 rounded border-input accent-primary"
-                  />
-                  {t("auth.signup.teacher")}
-                </label>
                 <Button type="submit" className="w-full" disabled={busy}>
                   {busy ? (
                     <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -417,10 +386,10 @@ export default function AuthPage() {
                 </Field>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label={t("auth.bootstrap.school_en")}>
-                    <Input name="schoolEn" defaultValue="Noqta Academy" />
+                    <Input name="schoolEn" defaultValue="Bayyina Academy" />
                   </Field>
                   <Field label={t("auth.bootstrap.school_ar")}>
-                    <Input name="schoolAr" defaultValue="أكاديمية نُقطة" dir="rtl" />
+                    <Input name="schoolAr" defaultValue="أكاديمية بيّنة" dir="rtl" />
                   </Field>
                 </div>
                 <Button type="submit" className="w-full gap-2" disabled={busy}>

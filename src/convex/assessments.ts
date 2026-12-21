@@ -887,6 +887,77 @@ export const setStatus = mutation({
   },
 });
 
+export const removeAssessment = mutation({
+  args: { assessmentId: v.id("assessments") },
+  handler: async (ctx, args) => {
+    const { userId, profile } = await requireRole(ctx, STAFF);
+    const assessment = await assertAssessmentOwner(ctx, profile, args.assessmentId);
+    const removed = { questions: 0, attempts: 0, answers: 0, classLinks: 0, studentLinks: 0 };
+
+    // Attempts first: their answers point at the question rows removed below.
+    const attempts = await ctx.db
+      .query("attempts")
+      .withIndex("by_assessment", (q) => q.eq("assessmentId", args.assessmentId))
+      .collect();
+    for (const attempt of attempts) {
+      const answers = await ctx.db
+        .query("attempt_answers")
+        .withIndex("by_attempt", (q) => q.eq("attemptId", attempt._id))
+        .collect();
+      for (const answer of answers) {
+        await ctx.db.delete(answer._id);
+        removed.answers += 1;
+      }
+      const records = await ctx.db
+        .query("grading_records")
+        .withIndex("by_attempt", (q) => q.eq("attemptId", attempt._id))
+        .collect();
+      for (const record of records) await ctx.db.delete(record._id);
+      await ctx.db.delete(attempt._id);
+      removed.attempts += 1;
+    }
+
+    const questions = await ctx.db
+      .query("assessment_questions")
+      .withIndex("by_assessment", (q) => q.eq("assessmentId", args.assessmentId))
+      .collect();
+    for (const question of questions) {
+      await ctx.db.delete(question._id);
+      removed.questions += 1;
+    }
+
+    const classLinks = await ctx.db
+      .query("assessment_assignments")
+      .withIndex("by_assessment", (q) => q.eq("assessmentId", args.assessmentId))
+      .collect();
+    for (const link of classLinks) {
+      await ctx.db.delete(link._id);
+      removed.classLinks += 1;
+    }
+
+    const studentLinks = await ctx.db
+      .query("assessment_students")
+      .withIndex("by_assessment", (q) => q.eq("assessmentId", args.assessmentId))
+      .collect();
+    for (const link of studentLinks) {
+      await ctx.db.delete(link._id);
+      removed.studentLinks += 1;
+    }
+
+    await ctx.db.delete(args.assessmentId);
+    await logAudit(ctx, {
+      actor: { userId, name: profile.name, role: profile.role },
+      action: "assessment.delete",
+      entity: "assessments",
+      entityId: args.assessmentId as string,
+      summaryEn: `Deleted "${assessment.titleEn}" with ${removed.attempts} attempt(s).`,
+      summaryAr: `تم حذف "${assessment.titleAr}" مع ${removed.attempts} محاولة.`,
+      details: removed,
+    });
+    return { ok: true, removed };
+  },
+});
+
 export const duplicate = mutation({
   args: { assessmentId: v.id("assessments") },
   handler: async (ctx, args) => {

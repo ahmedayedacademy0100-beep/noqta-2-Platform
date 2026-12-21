@@ -4,9 +4,15 @@ import { TiltCard } from "@/components/app/TiltCard";
 import { LanguageToggle, ThemeToggle } from "@/components/app/AppShell";
 import { DemoQuiz } from "@/components/landing/DemoQuiz";
 import { GameShowcase } from "@/components/landing/MiniGames";
-import { Hero3DScene } from "@/components/landing/Hero3DScene";
 import { useLandingCopy } from "@/components/landing/LandingCopy";
+import { PracticeCard } from "@/components/practice/PracticeCard";
 import { Button } from "@/components/ui/button";
+import { GUIDE_ARTICLES } from "@/content/guide";
+import {
+  PRACTICE_TESTS,
+  totalPracticeQuestions,
+  type PracticeTest,
+} from "@/content/practice";
 import { api } from "@/convex/_generated/api";
 import { useAuth } from "@/hooks/use-auth";
 import { useI18n } from "@/i18n";
@@ -32,7 +38,14 @@ import {
   Users,
   Zap,
 } from "lucide-react";
+import { lazy, Suspense } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
+
+const Hero3DScene = lazy(() =>
+  import("@/components/landing/Hero3DScene").then((module) => ({
+    default: module.Hero3DScene,
+  })),
+);
 
 const FEATURES = [
   {
@@ -72,6 +85,17 @@ const FEATURES = [
     tint: "from-nq-violet to-nq-coral",
   },
 ];
+
+const FEATURED_PRACTICE = [
+  "arabic-prep-1",
+  "arabic-sec-2-bac",
+  "arabic-sec-3-thanawiya",
+  "english-daily-vocabulary",
+  "english-phrasal-verbs",
+  "english-idioms",
+]
+  .map((slug) => PRACTICE_TESTS.find((test) => test.slug === slug))
+  .filter((test): test is PracticeTest => Boolean(test));
 
 const STEPS = [
   { key: "landing.step.one", icon: Brain },
@@ -215,6 +239,30 @@ export default function Landing() {
             >
               {copy("landing.nav.games")}
             </a>
+            <Link
+              to="/practice"
+              className="rounded-lg px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            >
+              {pick("Free tests", "اختبارات مجانية")}
+            </Link>
+            <Link
+              to="/games"
+              className="rounded-lg px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            >
+              {pick("Free games", "ألعاب مجانية")}
+            </Link>
+            <Link
+              to="/guide"
+              className="rounded-lg px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            >
+              {pick("Learning guide", "دليل التعلّم")}
+            </Link>
+            <Link
+              to="/about"
+              className="rounded-lg px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            >
+              {pick("About", "من نحن")}
+            </Link>
           </nav>
 
           <div className="ms-auto flex items-center gap-2">
@@ -311,7 +359,9 @@ export default function Landing() {
             ) : null}
           </div>
 
-          <Hero3DScene />
+          <Suspense fallback={null}>
+            <Hero3DScene />
+          </Suspense>
         </div>
       </section>
 
@@ -395,6 +445,12 @@ export default function Landing() {
         </section>
       ) : null}
 
+      {/* Mid-page unit: the landing page is long-form content, so this unit
+          sits between the demo and the games, always below real content. */}
+      <section className="mx-auto w-full max-w-7xl px-4 pt-10 sm:px-6">
+        <AdSlot className="mx-auto w-full max-w-4xl" />
+      </section>
+
       {/* -------------------------------- Games ------------------------------ */}
       {sections.games ? (
         <section id="games" className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 lg:py-20">
@@ -454,6 +510,106 @@ export default function Landing() {
         </section>
       ) : null}
 
+      {/* -------------------------------- Guide ------------------------------ */}
+      <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="max-w-xl">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/8 px-3 py-1 text-[11px] font-bold tracking-wide text-primary uppercase">
+              <BookOpenCheck className="size-3" aria-hidden />
+              {pick("Learning guide", "دليل التعلّم")}
+            </span>
+            <h2 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">
+              {pick("Study better, not longer", "ادرس بذكاء، لا لوقت أطول")}
+            </h2>
+            <p className="mt-3 text-sm leading-7 text-muted-foreground sm:text-base">
+              {pick(
+                "Free, practical articles for students, teachers and families — no account needed.",
+                "مقالات عملية مجانية للطلاب والمعلمين والأسر، بلا حاجة إلى حساب.",
+              )}
+            </p>
+          </div>
+          <Link
+            to="/guide"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border px-4 py-2 text-sm font-bold transition-colors hover:border-primary/40 hover:text-primary"
+          >
+            {pick("All articles", "كل المقالات")}
+            <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
+          </Link>
+        </div>
+
+        <div className="mt-8 grid gap-4 md:grid-cols-3">
+          {GUIDE_ARTICLES.slice(0, 3).map((article) => (
+            <Link
+              key={article.slug}
+              to={`/guide/${article.slug}`}
+              className="nq-card group flex h-full flex-col p-5 transition-transform duration-200 hover:-translate-y-0.5"
+            >
+              <h3 className="text-base font-extrabold group-hover:text-primary">
+                {pick(article.titleEn, article.titleAr)}
+              </h3>
+              <p className="mt-2 flex-1 text-sm leading-7 text-muted-foreground">
+                {pick(article.excerptEn, article.excerptAr)}
+              </p>
+              <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-primary">
+                {pick("Read the article", "اقرأ المقال")}
+                <ArrowRight
+                  className="size-3.5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180"
+                  aria-hidden
+                />
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* ------------------------------ Practice ----------------------------- */}
+      <section
+        id="practice"
+        className="border-y border-border/60 bg-secondary/35 py-16 lg:py-20"
+      >
+        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-nq-turquoise/30 bg-nq-turquoise/10 px-3 py-1 text-[11px] font-bold tracking-wide text-cyan-600 uppercase dark:text-nq-turquoise">
+                <Trophy className="size-3" aria-hidden />
+                {pick("Free practice tests", "اختبارات مجانية")}
+              </span>
+              <h2 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">
+                {pick(
+                  "Free tests for every stage and every age",
+                  "اختبارات مجانية لكل المراحل وكل الأعمار",
+                )}
+              </h2>
+              <p className="mt-3 text-sm leading-7 text-muted-foreground sm:text-base">
+                {pick(
+                  `${PRACTICE_TESTS.length} ready tests with ${totalPracticeQuestions()} questions: exam models for preparatory and secondary grades, and practical English drills. Answer online, get an instant score and read the explained review — no account and no age limit.`,
+                  `${PRACTICE_TESTS.length} اختبارًا جاهزًا بـ ${totalPracticeQuestions()} سؤالًا: نماذج امتحانات للإعدادية والثانوية، وتدريبات إنجليزية عملية. أجب أونلاين، واحصل على نتيجة فورية ومراجعة مشروحة — بلا حساب وبلا حد للعمر.`,
+                )}
+              </p>
+            </div>
+            <Link
+              to="/practice"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground"
+            >
+              {pick("All free tests", "كل الاختبارات المجانية")}
+              <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
+            </Link>
+          </div>
+
+          <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {FEATURED_PRACTICE.map((test) => (
+              <PracticeCard key={test.slug} test={test} />
+            ))}
+          </div>
+          <p className="mt-5 text-xs text-muted-foreground">
+            {pick(
+              "Open to everyone of all ages — students, parents, teachers and self-learners. Pick a test, answer, and see what to revise next.",
+              "متاحة للجميع من كل الأعمار — للطلاب وأولياء الأمور والمعلمين والمتعلمين ذاتيًا. اختر اختبارًا، وأجب، واعرف ماذا تراجع بعد ذلك.",
+            )}
+          </p>
+        </div>
+      </section>
+
       {/* -------------------------------- Stats ------------------------------ */}
       {sections.stats && counts ? (
         <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6">
@@ -477,9 +633,13 @@ export default function Landing() {
               </div>
             ))}
           </div>
-          <AdSlot className="mx-auto mt-8 w-full max-w-4xl" />
         </section>
       ) : null}
+
+      {/* --------------------------------- Ads -------------------------------- */}
+      <section className="mx-auto w-full max-w-7xl px-4 pb-2 sm:px-6">
+        <AdSlot className="mx-auto w-full max-w-4xl" />
+      </section>
 
       {/* --------------------------------- CTA ------------------------------- */}
       <section className="mx-auto w-full max-w-7xl px-4 pb-16 sm:px-6">
@@ -535,14 +695,29 @@ export default function Landing() {
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
-            <a href="#features" className="hover:text-foreground">
-              {copy("landing.nav.features")}
-            </a>
-            <a href="#games" className="hover:text-foreground">
-              {copy("landing.nav.games")}
-            </a>
+            <Link to="/practice" className="hover:text-foreground">
+              {pick("Free tests", "اختبارات مجانية")}
+            </Link>
+            <Link to="/games" className="hover:text-foreground">
+              {pick("Free games", "ألعاب مجانية")}
+            </Link>
+            <Link to="/guide" className="hover:text-foreground">
+              {pick("Learning guide", "دليل التعلّم")}
+            </Link>
+            <Link to="/about" className="hover:text-foreground">
+              {pick("About", "من نحن")}
+            </Link>
+            <Link to="/faq" className="hover:text-foreground">
+              {pick("FAQ", "الأسئلة الشائعة")}
+            </Link>
+            <Link to="/contact" className="hover:text-foreground">
+              {pick("Contact", "اتصل بنا")}
+            </Link>
             <Link to="/privacy" className="hover:text-foreground">
               {copy("landing.footer.privacy")}
+            </Link>
+            <Link to="/terms" className="hover:text-foreground">
+              {pick("Terms", "الشروط")}
             </Link>
             <Link to="/auth" className="font-semibold text-primary">
               {copy("landing.cta.login")}

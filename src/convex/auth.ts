@@ -25,7 +25,9 @@ const passwordProvider = Password({
     if (password.length < 8) {
       throw new Error("Password must be at least 8 characters long.");
     }
-    if (!/[A-Za-z0-9]/.test(password)) {
+    // Unicode-aware on purpose: an Arabic-first school must accept a password
+    // typed with Arabic letters or Arabic-Indic digits (١٢٣…), not just ASCII.
+    if (!/[\p{L}\p{N}]/u.test(password)) {
       throw new Error("Password must contain at least one letter or number.");
     }
   },

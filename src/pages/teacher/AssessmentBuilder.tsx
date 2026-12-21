@@ -52,12 +52,13 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMemo, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 
 export default function AssessmentBuilder() {
   const { t, pick, formatDate } = useI18n();
   const { assessmentId } = useParams<{ assessmentId: string }>();
+  const navigate = useNavigate();
   const detail = useQuery(
     api.assessments.detail,
     assessmentId ? { assessmentId: assessmentId as never } : "skip",
@@ -75,6 +76,7 @@ export default function AssessmentBuilder() {
   const publish = useMutation(api.assessments.publish);
   const setStatus = useMutation(api.assessments.setStatus);
   const duplicate = useMutation(api.assessments.duplicate);
+  const removeAssessment = useMutation(api.assessments.removeAssessment);
   const assignClasses = useMutation(api.assessments.assignClasses);
   const assignStudents = useMutation(api.assessments.assignStudents);
   const releaseResults = useMutation(api.assessments.releaseResults);
@@ -87,6 +89,7 @@ export default function AssessmentBuilder() {
   const [writerOpen, setWriterOpen] = useState(false);
   const [pickedQuestions, setPickedQuestions] = useState<string[]>([]);
   const [hydrated, setHydrated] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   // Mirror the saved assignments into the editable pickers once, during render,
   // instead of overwriting the teacher's choices on every query refresh.
@@ -849,6 +852,15 @@ export default function AssessmentBuilder() {
                 <Archive className="size-4" aria-hidden />
                 {t("common.archive")}
               </Button>
+              <Button
+                variant="outline"
+                className="gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                disabled={busy}
+                onClick={() => setDeleteOpen(true)}
+              >
+                <Trash2 className="size-4" aria-hidden />
+                {t("teacher.assessments.delete")}
+              </Button>
             </div>
             <DataList
               items={[
@@ -879,6 +891,45 @@ export default function AssessmentBuilder() {
           </SectionCard>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("teacher.assessments.delete_title")}</DialogTitle>
+            <DialogDescription>{t("teacher.assessments.delete_body")}</DialogDescription>
+          </DialogHeader>
+          <p className="rounded-xl bg-destructive/10 p-3 text-sm leading-6 text-destructive">
+            {pick(assessment.titleEn, assessment.titleAr)}
+            {detail.attemptsCount > 0
+              ? ` · ${detail.attemptsCount} ${t("teacher.submissions")}`
+              : ""}
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={busy}
+              className="gap-2"
+              onClick={() =>
+                void run(async () => {
+                  await removeAssessment({ assessmentId: assessment._id });
+                  setDeleteOpen(false);
+                  navigate("/teacher/assessments");
+                })
+              }
+            >
+              {busy ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <Trash2 className="size-4" aria-hidden />
+              )}
+              {t("teacher.assessments.delete")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

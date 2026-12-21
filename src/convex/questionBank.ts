@@ -272,6 +272,7 @@ export const questions = query({
     difficulty: v.optional(difficultyValidator),
     search: v.optional(v.string()),
     includeArchived: v.optional(v.boolean()),
+    archivedOnly: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const { userId, profile } = await requireRole(ctx, STAFF);
@@ -302,7 +303,8 @@ export const questions = query({
     if (args.topicId) rows = rows.filter((q) => q.topicId === args.topicId);
     if (args.type) rows = rows.filter((q) => q.type === args.type);
     if (args.difficulty) rows = rows.filter((q) => q.difficulty === args.difficulty);
-    if (!args.includeArchived) rows = rows.filter((q) => q.archivedAt === undefined);
+    if (args.archivedOnly) rows = rows.filter((q) => q.archivedAt !== undefined);
+    else if (!args.includeArchived) rows = rows.filter((q) => q.archivedAt === undefined);
     const search = args.search?.trim().toLowerCase();
     if (search) {
       rows = rows.filter(
@@ -523,6 +525,79 @@ export const archiveQuestion = mutation({
       summaryAr: args.archived ? "تم أرشفة سؤال." : "تم استعادة سؤال.",
     });
     return { ok: true };
+  },
+});
+
+export const deleteQuestion = mutation({
+  args: { questionId: v.id("questions") },
+  handler: async (ctx, args) => {
+    const { userId, profile } = await requireRole(ctx, STAFF);
+    const question = await ctx.db.get(args.questionId);
+    if (!question) deny(ERROR_CODES.NOT_FOUND, "Question not found.", "لم يتم العثور على السؤال.");
+    const bank = await ctx.db.get(question.bankId);
+    if (!bank) deny(ERROR_CODES.NOT_FOUND, "Bank not found.", "لم يتم العثور على البنك.");
+    assertBankEditable(bank, userId, profile.role);
+
+    // Assessments keep their own snapshot, so detach the now-missing link.
+    const linked = await ctx.db
+      .query("assessment_questions")
+      .withIndex("by_question", (q) => q.eq("questionId", args.questionId))
+      .collect();
+    for (const row of linked) {
+      await ctx.db.patch(row._id, { questionId: undefined });
+    }
+
+    await ctx.db.delete(args.questionId);
+    await logAudit(ctx, {
+      actor: { userId, name: profile.name, role: profile.role },
+      action: "question.delete",
+      entity: "questions",
+      entityId: args.questionId as string,
+      summaryEn: `Deleted a question from "${bank.name}".`,
+      summaryAr: `تم حذف سؤال من "${bank.name}".`,
+      details: { assessmentsDetached: linked.length },
+    });
+    return { ok: true };
+  },
+});
+
+export const deleteBank = mutation({
+  args: { bankId: v.id("question_banks") },
+  handler: async (ctx, args) => {
+    const { userId, profile } = await requireRole(ctx, STAFF);
+    const bank = await ctx.db.get(args.bankId);
+    if (!bank) deny(ERROR_CODES.NOT_FOUND, "Bank not found.", "لم يتم العثور على البنك.");
+    if (bank.ownerId !== userId && profile.role !== ROLES.SUPER_ADMIN) {
+      deny(
+        ERROR_CODES.FORBIDDEN,
+        "Only the owner can delete this bank.",
+        "يمكن للمالك فقط حذف هذا البنك.",
+      );
+    }
+    const questions = await ctx.db
+      .query("questions")
+      .withIndex("by_bank", (q) => q.eq("bankId", args.bankId))
+      .collect();
+    for (const question of questions) {
+      const linked = await ctx.db
+        .query("assessment_questions")
+        .withIndex("by_question", (q) => q.eq("questionId", question._id))
+        .collect();
+      for (const row of linked) {
+        await ctx.db.patch(row._id, { questionId: undefined });
+      }
+      await ctx.db.delete(question._id);
+    }
+    await ctx.db.delete(args.bankId);
+    await logAudit(ctx, {
+      actor: { userId, name: profile.name, role: profile.role },
+      action: "question_bank.delete",
+      entity: "question_banks",
+      entityId: args.bankId as string,
+      summaryEn: `Deleted question bank "${bank.name}" with ${questions.length} question(s).`,
+      summaryAr: `تم حذف بنك الأسئلة "${bank.name}" مع ${questions.length} سؤالاً.`,
+    });
+    return { ok: true, removedQuestions: questions.length };
   },
 });
 

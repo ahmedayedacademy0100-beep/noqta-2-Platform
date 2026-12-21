@@ -114,8 +114,8 @@ export const bootstrapAdmin = mutation({
     });
     await ctx.db.patch(userId, { role: ROLES.SUPER_ADMIN, name });
     await ctx.db.insert("platform_settings", {
-      schoolNameEn: args.schoolNameEn.trim() || "Noqta Academy",
-      schoolNameAr: args.schoolNameAr.trim() || "أكاديمية نُقطة",
+      schoolNameEn: args.schoolNameEn.trim() || "Bayyina Academy",
+      schoolNameAr: args.schoolNameAr.trim() || "أكاديمية بيّنة",
       defaultLanguage: args.language,
       gradingScale: DEFAULT_GRADING_SCALE,
       defaultPassThreshold: 60,
@@ -228,8 +228,8 @@ export const markDemoAccounts = internalMutation({
     if (!settings) {
       const admin = await ctx.db.get(args.adminId);
       await ctx.db.insert("platform_settings", {
-        schoolNameEn: "Noqta Academy",
-        schoolNameAr: "أكاديمية نُقطة",
+        schoolNameEn: "Bayyina Academy",
+        schoolNameAr: "أكاديمية بيّنة",
         defaultLanguage: "en",
         gradingScale: DEFAULT_GRADING_SCALE,
         defaultPassThreshold: 60,
@@ -624,8 +624,8 @@ export const seedDemoContent = internalMutation({
       });
     } else {
       await ctx.db.insert("platform_settings", {
-        schoolNameEn: "Noqta Academy",
-        schoolNameAr: "أكاديمية نُقطة",
+        schoolNameEn: "Bayyina Academy",
+        schoolNameAr: "أكاديمية بيّنة",
         defaultLanguage: "en",
         gradingScale: DEFAULT_GRADING_SCALE,
         defaultPassThreshold: 60,
@@ -1237,7 +1237,7 @@ export const seedDemoContent = internalMutation({
     await logAudit(ctx, {
       actor: {
         userId: args.adminId,
-        name: "Noqta Admin",
+        name: "Bayyina Admin",
         role: ROLES.SUPER_ADMIN,
       },
       action: "demo.seed",
@@ -1281,8 +1281,8 @@ export const setDemoAccountsEnabled = mutation({
       });
     } else {
       await ctx.db.insert("platform_settings", {
-        schoolNameEn: "Noqta Academy",
-        schoolNameAr: "أكاديمية نُقطة",
+        schoolNameEn: "Bayyina Academy",
+        schoolNameAr: "أكاديمية بيّنة",
         defaultLanguage: "en",
         gradingScale: DEFAULT_GRADING_SCALE,
         defaultPassThreshold: 60,

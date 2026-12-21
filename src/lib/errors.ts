@@ -26,7 +26,18 @@ export function describeError(
     if (fallback) return fallback;
     if (data?.messageEn) return data.messageEn;
   }
-  if (error instanceof Error) return error.message;
+  if (error instanceof Error) {
+    // Convex Auth throws plain Errors for its password rules; translate the
+    // ones a student can actually hit instead of showing English in an
+    // Arabic-first interface.
+    const known: Record<string, string> = {
+      "Password must contain at least one letter or number.": "error.password_letters",
+      "Password must be at least 8 characters long.": "error.password_length",
+    };
+    const key = known[error.message];
+    if (key) return t(key);
+    return error.message;
+  }
   return t("error.title");
 }
 

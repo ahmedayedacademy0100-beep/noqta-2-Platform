@@ -1,11 +1,13 @@
 {
-  "name": "Noqta | نُقطة",
-  "short_name": "Noqta",
-  "description": "Bilingual Arabic/English assessments and homework for middle school.",
+  "name": "Bayyina Academy | أكاديمية بيّنة",
+  "short_name": "Bayyina Academy",
+  "description": "Bayyina Academy (أكاديمية بيّنة) — bilingual Arabic/English assessments, homework, learning games and free public practice tests for learners of all ages.",
+  "lang": "ar",
+  "dir": "auto",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["fullscreen", "standalone", "minimal-ui"],
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
   "background_color": "#f7f8fc",
   "theme_color": "#171B38",
@@ -15,6 +17,24 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

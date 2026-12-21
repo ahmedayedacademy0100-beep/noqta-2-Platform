@@ -23,6 +23,7 @@ import { api } from "@/convex/_generated/api";
 import { useI18n } from "@/i18n";
 import { formatCountdown } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { showAdMobInterstitial } from "@/lib/admob";
 import { useMutation, useQuery } from "convex/react";
 import { motion } from "framer-motion";
 import {
@@ -328,6 +329,8 @@ export default function TakeAssessment() {
           "pendingManualCount" in result ? result.pendingManualCount : 0,
         releasedAt: result.releasedAt ?? undefined,
       });
+      // Natural break after handing in: the only place an interstitial runs.
+      showAdMobInterstitial();
     } catch (error) {
       submittedRef.current = false;
       setSubmitError(error);

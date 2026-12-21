@@ -3,3 +3,6 @@ node_modules
 dist
 src/convex/_generated
 /freebuff-sites-build/
+.extract/
+artifacts/
+.tmp-tests/

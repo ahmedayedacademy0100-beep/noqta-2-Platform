@@ -6,6 +6,7 @@ import {
   mutation,
   query,
 } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import {
   DEFAULT_GRADING_SCALE,
   ERROR_CODES,
@@ -409,6 +410,296 @@ export const setUserLanguage = mutation({
   },
 });
 
+/* -------------------------------------------------------------------------- */
+/* Delete an account and everything that belongs to it                        */
+/* -------------------------------------------------------------------------- */
+
+export const deleteUser = mutation({
+  args: { userId: v.id("users") },
+  handler: async (ctx, args) => {
+    const { userId: actorId, profile: actor } = await requireRole(ctx, [
+      ROLES.SUPER_ADMIN,
+    ]);
+    if (args.userId === actorId) {
+      deny(
+        ERROR_CODES.CONFLICT,
+        "You cannot delete your own account.",
+        "لا يمكنك حذف حسابك الحالي.",
+      );
+    }
+    const target = await getProfile(ctx, args.userId);
+    if (!target) {
+      deny(ERROR_CODES.NOT_FOUND, "User not found.", "لم يتم العثور على المستخدم.");
+    }
+    if (target.role === ROLES.SUPER_ADMIN) {
+      const admins = await ctx.db
+        .query("profiles")
+        .withIndex("by_role", (q) => q.eq("role", ROLES.SUPER_ADMIN))
+        .collect();
+      if (admins.length <= 1) {
+        deny(
+          ERROR_CODES.CONFLICT,
+          "You cannot delete the last super admin.",
+          "لا يمكن حذف آخر مسؤول للمنصة.",
+        );
+      }
+    }
+
+    const removed = await purgeAccount(ctx, args.userId);
+
+    await logAudit(ctx, {
+      actor: { userId: actorId, name: actor.name, role: actor.role },
+      action: "user.delete",
+      entity: "profiles",
+      entityId: args.userId as string,
+      summaryEn: `${target.name} (${target.email}) was deleted with all their data.`,
+      summaryAr: `تم حذف ${target.name} (${target.email}) مع كل بياناته.`,
+      details: removed,
+    });
+
+    return { ok: true, removed };
+  },
+});
+
+/** Deletes one attempt with its answers and grading trail. */
+async function deleteAttemptRows(
+  ctx: MutationCtx,
+  attemptId: Id<"attempts">,
+  bump: (key: string, by?: number) => void,
+): Promise<void> {
+  const answers = await ctx.db
+    .query("attempt_answers")
+    .withIndex("by_attempt", (q) => q.eq("attemptId", attemptId))
+    .collect();
+  for (const answer of answers) {
+    await ctx.db.delete(answer._id);
+    bump("attempt_answers");
+  }
+  const records = await ctx.db
+    .query("grading_records")
+    .withIndex("by_attempt", (q) => q.eq("attemptId", attemptId))
+    .collect();
+  for (const record of records) {
+    await ctx.db.delete(record._id);
+    bump("grading_records");
+  }
+  await ctx.db.delete(attemptId);
+  bump("attempts");
+}
+
+/**
+ * Removes a user, the rows that reference them and the content they authored.
+ * Classes they ran keep existing with no homeroom teacher, and the audit log
+ * keeps the entry that records the deletion.
+ */
+async function purgeAccount(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+): Promise<Record<string, number>> {
+  const removed: Record<string, number> = {};
+  const bump = (key: string, by = 1) => {
+    removed[key] = (removed[key] ?? 0) + by;
+  };
+
+  // Their own exam attempts (answers + grading rows first).
+  const ownAttempts = await ctx.db
+    .query("attempts")
+    .withIndex("by_student", (q) => q.eq("studentId", userId))
+    .collect();
+  for (const attempt of ownAttempts) {
+    await deleteAttemptRows(ctx, attempt._id, bump);
+  }
+
+  // Assessments they authored: questions, assignments and every student's
+  // attempt on them disappear with the assessment.
+  const assessments = await ctx.db
+    .query("assessments")
+    .withIndex("by_owner", (q) => q.eq("ownerId", userId))
+    .collect();
+  for (const assessment of assessments) {
+    const questions = await ctx.db
+      .query("assessment_questions")
+      .withIndex("by_assessment", (q) => q.eq("assessmentId", assessment._id))
+      .collect();
+    for (const question of questions) {
+      await ctx.db.delete(question._id);
+      bump("assessment_questions");
+    }
+    const classLinks = await ctx.db
+      .query("assessment_assignments")
+      .withIndex("by_assessment", (q) => q.eq("assessmentId", assessment._id))
+      .collect();
+    for (const link of classLinks) {
+      await ctx.db.delete(link._id);
+      bump("assessment_assignments");
+    }
+    const studentLinks = await ctx.db
+      .query("assessment_students")
+      .withIndex("by_assessment", (q) => q.eq("assessmentId", assessment._id))
+      .collect();
+    for (const link of studentLinks) {
+      await ctx.db.delete(link._id);
+      bump("assessment_students");
+    }
+    const attempts = await ctx.db
+      .query("attempts")
+      .withIndex("by_assessment", (q) => q.eq("assessmentId", assessment._id))
+      .collect();
+    for (const attempt of attempts) {
+      await deleteAttemptRows(ctx, attempt._id, bump);
+    }
+    await ctx.db.delete(assessment._id);
+    bump("assessments");
+  }
+
+  // Question banks and their questions.
+  const banks = await ctx.db
+    .query("question_banks")
+    .withIndex("by_owner", (q) => q.eq("ownerId", userId))
+    .collect();
+  for (const bank of banks) {
+    const questions = await ctx.db
+      .query("questions")
+      .withIndex("by_bank", (q) => q.eq("bankId", bank._id))
+      .collect();
+    for (const question of questions) {
+      await ctx.db.delete(question._id);
+      bump("questions");
+    }
+    await ctx.db.delete(bank._id);
+    bump("question_banks");
+  }
+
+  // Class games they created, and every run of those games.
+  const games = await ctx.db
+    .query("class_games")
+    .withIndex("by_owner", (q) => q.eq("ownerId", userId))
+    .collect();
+  for (const game of games) {
+    const runs = await ctx.db
+      .query("class_game_runs")
+      .withIndex("by_game", (q) => q.eq("gameId", game._id))
+      .collect();
+    for (const run of runs) {
+      await ctx.db.delete(run._id);
+      bump("class_game_runs");
+    }
+    await ctx.db.delete(game._id);
+    bump("class_games");
+  }
+
+  // Class games the student played.
+  const ownRuns = await ctx.db
+    .query("class_game_runs")
+    .withIndex("by_student", (q) => q.eq("studentId", userId))
+    .collect();
+  for (const run of ownRuns) {
+    await ctx.db.delete(run._id);
+    bump("class_game_runs");
+  }
+
+  // Enrolments, teaching assignments, achievements, notifications.
+  const enrollments = await ctx.db
+    .query("class_enrollments")
+    .withIndex("by_student", (q) => q.eq("studentId", userId))
+    .collect();
+  for (const row of enrollments) {
+    await ctx.db.delete(row._id);
+    bump("class_enrollments");
+  }
+
+  const assignments = await ctx.db
+    .query("teacher_assignments")
+    .withIndex("by_teacher", (q) => q.eq("teacherId", userId))
+    .collect();
+  for (const row of assignments) {
+    await ctx.db.delete(row._id);
+    bump("teacher_assignments");
+  }
+
+  const achievements = await ctx.db
+    .query("student_achievements")
+    .withIndex("by_student", (q) => q.eq("studentId", userId))
+    .collect();
+  for (const row of achievements) {
+    await ctx.db.delete(row._id);
+    bump("student_achievements");
+  }
+
+  const notifications = await ctx.db
+    .query("notifications")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .collect();
+  for (const row of notifications) {
+    await ctx.db.delete(row._id);
+    bump("notifications");
+  }
+
+  // Individual assessment assignment rows.
+  const individual = await ctx.db
+    .query("assessment_students")
+    .withIndex("by_student", (q) => q.eq("studentId", userId))
+    .collect();
+  for (const row of individual) {
+    await ctx.db.delete(row._id);
+    bump("assessment_students");
+  }
+
+  // Invite codes they issued.
+  const invites = await ctx.db.query("invite_codes").collect();
+  for (const invite of invites) {
+    if (invite.createdBy !== userId) continue;
+    await ctx.db.delete(invite._id);
+    bump("invite_codes");
+  }
+
+  // Classes they were homeroom teacher of stay, without a homeroom teacher.
+  const homerooms = await ctx.db
+    .query("classes")
+    .withIndex("by_teacher", (q) => q.eq("homeroomTeacherId", userId))
+    .collect();
+  for (const cls of homerooms) {
+    await ctx.db.patch(cls._id, { homeroomTeacherId: undefined });
+    bump("classes_detached");
+  }
+
+  // Sign-in rows so the account cannot be used again.
+  const accounts = await ctx.db.query("authAccounts").collect();
+  for (const account of accounts) {
+    if (account.userId !== userId) continue;
+    const codes = await ctx.db.query("authVerificationCodes").collect();
+    for (const code of codes) {
+      if (code.accountId === account._id) await ctx.db.delete(code._id);
+    }
+    await ctx.db.delete(account._id);
+    bump("auth_accounts");
+  }
+
+  const sessions = await ctx.db.query("authSessions").collect();
+  for (const session of sessions) {
+    if (session.userId !== userId) continue;
+    const tokens = await ctx.db.query("authRefreshTokens").collect();
+    for (const token of tokens) {
+      if (token.sessionId === session._id) await ctx.db.delete(token._id);
+    }
+    await ctx.db.delete(session._id);
+    bump("auth_sessions");
+  }
+
+  const profile = await getProfile(ctx, userId);
+  if (profile) {
+    await ctx.db.delete(profile._id);
+    bump("profiles");
+  }
+  const user = await ctx.db.get(userId);
+  if (user) {
+    await ctx.db.delete(userId);
+    bump("users");
+  }
+
+  return removed;
+}
+
 export const broadcastAnnouncement = mutation({
   args: {
     titleEn: v.string(),
@@ -497,6 +788,8 @@ export const updateSettings = mutation({
     adsEnabled: v.optional(v.boolean()),
     adsensePublisherId: v.optional(v.string()),
     adsenseSlotId: v.optional(v.string()),
+    adsenseInArticleSlotId: v.optional(v.string()),
+    adsenseMultiplexSlotId: v.optional(v.string()),
     /* Public landing page */
     landingEnabled: v.optional(v.boolean()),
     landingHeadlineEn: v.optional(v.string()),
@@ -721,6 +1014,21 @@ export const updateSettings = mutation({
         );
       }
       patch.adsenseSlotId = slotId || undefined;
+    }
+    for (const [field, value] of [
+      ["adsenseInArticleSlotId", args.adsenseInArticleSlotId],
+      ["adsenseMultiplexSlotId", args.adsenseMultiplexSlotId],
+    ] as const) {
+      if (value === undefined) continue;
+      const slotId = value.trim();
+      if (slotId && !/^\d{1,10}$/.test(slotId)) {
+        deny(
+          ERROR_CODES.INVALID,
+          "An ad unit slot ID is a number like 1234567890.",
+          "معرّف الوحدة الإعلانية رقم مثل 1234567890.",
+        );
+      }
+      patch[field] = slotId || undefined;
     }
     if (args.landingEnabled !== undefined) {
       patch.landingEnabled = args.landingEnabled;
@@ -1029,6 +1337,245 @@ export const setAssessmentStatus = mutation({
   },
 });
 
+/* -------------------------------------------------------------------------- */
+/* Everything one teacher created, removable without deleting the account     */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Deletes the content a teacher authored: assessments (with every attempt,
+ * answer and grade recorded on them), question banks and their questions,
+ * class games and their runs, teaching assignments and their usage counters.
+ * The account itself is kept so the teacher can sign in to an empty workspace.
+ */
+async function purgeTeacherContentData(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+): Promise<Record<string, number>> {
+  const removed: Record<string, number> = {};
+  const bump = (key: string, by = 1) => {
+    removed[key] = (removed[key] ?? 0) + by;
+  };
+
+  const assessments = await ctx.db
+    .query("assessments")
+    .withIndex("by_owner", (q) => q.eq("ownerId", userId))
+    .collect();
+  for (const assessment of assessments) {
+    const attempts = await ctx.db
+      .query("attempts")
+      .withIndex("by_assessment", (q) => q.eq("assessmentId", assessment._id))
+      .collect();
+    for (const attempt of attempts) {
+      const answers = await ctx.db
+        .query("attempt_answers")
+        .withIndex("by_attempt", (q) => q.eq("attemptId", attempt._id))
+        .collect();
+      for (const answer of answers) {
+        await ctx.db.delete(answer._id);
+        bump("attempt_answers");
+      }
+      const records = await ctx.db
+        .query("grading_records")
+        .withIndex("by_attempt", (q) => q.eq("attemptId", attempt._id))
+        .collect();
+      for (const record of records) {
+        await ctx.db.delete(record._id);
+        bump("grading_records");
+      }
+      await ctx.db.delete(attempt._id);
+      bump("attempts");
+    }
+    const questions = await ctx.db
+      .query("assessment_questions")
+      .withIndex("by_assessment", (q) => q.eq("assessmentId", assessment._id))
+      .collect();
+    for (const question of questions) {
+      await ctx.db.delete(question._id);
+      bump("assessment_questions");
+    }
+    const classLinks = await ctx.db
+      .query("assessment_assignments")
+      .withIndex("by_assessment", (q) => q.eq("assessmentId", assessment._id))
+      .collect();
+    for (const link of classLinks) {
+      await ctx.db.delete(link._id);
+      bump("assessment_assignments");
+    }
+    const studentLinks = await ctx.db
+      .query("assessment_students")
+      .withIndex("by_assessment", (q) => q.eq("assessmentId", assessment._id))
+      .collect();
+    for (const link of studentLinks) {
+      await ctx.db.delete(link._id);
+      bump("assessment_students");
+    }
+    await ctx.db.delete(assessment._id);
+    bump("assessments");
+  }
+
+  const banks = await ctx.db
+    .query("question_banks")
+    .withIndex("by_owner", (q) => q.eq("ownerId", userId))
+    .collect();
+  for (const bank of banks) {
+    const questions = await ctx.db
+      .query("questions")
+      .withIndex("by_bank", (q) => q.eq("bankId", bank._id))
+      .collect();
+    for (const question of questions) {
+      await ctx.db.delete(question._id);
+      bump("questions");
+    }
+    await ctx.db.delete(bank._id);
+    bump("question_banks");
+  }
+
+  const games = await ctx.db
+    .query("class_games")
+    .withIndex("by_owner", (q) => q.eq("ownerId", userId))
+    .collect();
+  for (const game of games) {
+    const runs = await ctx.db
+      .query("class_game_runs")
+      .withIndex("by_game", (q) => q.eq("gameId", game._id))
+      .collect();
+    for (const run of runs) {
+      await ctx.db.delete(run._id);
+      bump("class_game_runs");
+    }
+    await ctx.db.delete(game._id);
+    bump("class_games");
+  }
+
+  const teaching = await ctx.db
+    .query("teacher_assignments")
+    .withIndex("by_teacher", (q) => q.eq("teacherId", userId))
+    .collect();
+  for (const row of teaching) {
+    await ctx.db.delete(row._id);
+    bump("teacher_assignments");
+  }
+
+  // Classes they supervised stay, with no homeroom teacher.
+  const homerooms = await ctx.db
+    .query("classes")
+    .withIndex("by_teacher", (q) => q.eq("homeroomTeacherId", userId))
+    .collect();
+  for (const cls of homerooms) {
+    await ctx.db.patch(cls._id, { homeroomTeacherId: undefined });
+    bump("classes_detached");
+  }
+
+  // Their personal usage counters.
+  const analytics = await ctx.db
+    .query("analytics_daily")
+    .withIndex("by_day")
+    .collect();
+  for (const row of analytics) {
+    if (row.scope !== "teacher" || row.scopeId !== (userId as string)) continue;
+    await ctx.db.delete(row._id);
+    bump("analytics_daily");
+  }
+
+  return removed;
+}
+
+/** Preview of what a teacher-data purge would remove. */
+export const teacherContentSummary = query({
+  args: { userId: v.id("users") },
+  handler: async (ctx, args) => {
+    await requireRole(ctx, [ROLES.SUPER_ADMIN]);
+    const target = await getProfile(ctx, args.userId);
+    if (!target) {
+      deny(ERROR_CODES.NOT_FOUND, "User not found.", "لم يتم العثور على المستخدم.");
+    }
+    if (target.role !== ROLES.TEACHER) {
+      deny(
+        ERROR_CODES.INVALID,
+        "Only a teacher's content can be cleared here.",
+        "يمكن مسح محتوى حسابات المعلمين فقط هنا.",
+      );
+    }
+    const [assessments, banks, questions, games, attempts, teaching] =
+      await Promise.all([
+        ctx.db
+          .query("assessments")
+          .withIndex("by_owner", (q) => q.eq("ownerId", args.userId))
+          .collect(),
+        ctx.db
+          .query("question_banks")
+          .withIndex("by_owner", (q) => q.eq("ownerId", args.userId))
+          .collect(),
+        ctx.db
+          .query("questions")
+          .withIndex("by_owner", (q) => q.eq("ownerId", args.userId))
+          .collect(),
+        ctx.db
+          .query("class_games")
+          .withIndex("by_owner", (q) => q.eq("ownerId", args.userId))
+          .collect(),
+        ctx.db.query("attempts").collect(),
+        ctx.db
+          .query("teacher_assignments")
+          .withIndex("by_teacher", (q) => q.eq("teacherId", args.userId))
+          .collect(),
+      ]);
+    const assessmentIds = new Set(assessments.map((a) => a._id as string));
+    return {
+      name: target.name,
+      assessments: assessments.length,
+      banks: banks.length,
+      questions: questions.length,
+      games: games.length,
+      attempts: attempts.filter((a) => assessmentIds.has(a.assessmentId as string))
+        .length,
+      assignments: teaching.length,
+    };
+  },
+});
+
+/** Clears everything a teacher authored, keeping their account and sign-in. */
+export const purgeTeacherContent = mutation({
+  args: { userId: v.id("users") },
+  handler: async (ctx, args) => {
+    const { userId: actorId, profile: actor } = await requireRole(ctx, [
+      ROLES.SUPER_ADMIN,
+    ]);
+    if (args.userId === actorId) {
+      deny(
+        ERROR_CODES.CONFLICT,
+        "You cannot clear your own content here.",
+        "لا يمكنك مسح محتواك من هنا.",
+      );
+    }
+    const target = await getProfile(ctx, args.userId);
+    if (!target) {
+      deny(ERROR_CODES.NOT_FOUND, "User not found.", "لم يتم العثور على المستخدم.");
+    }
+    if (target.role !== ROLES.TEACHER) {
+      deny(
+        ERROR_CODES.INVALID,
+        "Only a teacher's content can be cleared here.",
+        "يمكن مسح محتوى حسابات المعلمين فقط هنا.",
+      );
+    }
+
+    const removed = await purgeTeacherContentData(ctx, args.userId);
+
+    await logAudit(ctx, {
+      actor: { userId: actorId, name: actor.name, role: actor.role },
+      action: "user.content_purge",
+      entity: "profiles",
+      entityId: args.userId as string,
+      summaryEn: `Cleared every item created by ${target.name} (${target.email}); the account was kept.`,
+      summaryAr: `تم مسح كل ما أنشأه ${target.name} (${target.email}) مع الإبقاء على الحساب.`,
+      details: removed,
+    });
+
+    return { ok: true, removed };
+  },
+});
+
 /** Branding mutations the platform owner drives from Settings. */
 export const generateBrandUploadUrl = mutation({
   args: {},
@@ -1109,3 +1656,55 @@ export type AdminUserRow = {
   name: string;
   email: string;
 };
+
+/** Contact-form messages, newest first (super admin only). */
+export const contactMessages = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireRole(ctx, [ROLES.SUPER_ADMIN]);
+    const items = await ctx.db
+      .query("contact_messages")
+      .withIndex("by_created")
+      .order("desc")
+      .take(100);
+    return items;
+  },
+});
+
+export const markContactMessageRead = mutation({
+  args: { id: v.id("contact_messages") },
+  handler: async (ctx, args) => {
+    const { userId, profile } = await requireRole(ctx, [ROLES.SUPER_ADMIN]);
+    const item = await ctx.db.get(args.id);
+    if (!item) deny(ERROR_CODES.NOT_FOUND, "Message not found.", "الرسالة غير موجودة.");
+    await ctx.db.patch(args.id, { readAt: item.readAt ?? Date.now() });
+    await logAudit(ctx, {
+      actor: { userId, name: profile.name, role: profile.role },
+      action: "update",
+      entity: "contact_messages",
+      entityId: args.id,
+      summaryEn: "Marked a contact message as read.",
+      summaryAr: "تم تعليم رسالة تواصل كمقروءة.",
+    });
+    return null;
+  },
+});
+
+export const deleteContactMessage = mutation({
+  args: { id: v.id("contact_messages") },
+  handler: async (ctx, args) => {
+    const { userId, profile } = await requireRole(ctx, [ROLES.SUPER_ADMIN]);
+    const item = await ctx.db.get(args.id);
+    if (!item) return null;
+    await ctx.db.delete(args.id);
+    await logAudit(ctx, {
+      actor: { userId, name: profile.name, role: profile.role },
+      action: "delete",
+      entity: "contact_messages",
+      entityId: args.id,
+      summaryEn: "Deleted a contact message.",
+      summaryAr: "تم حذف رسالة تواصل.",
+    });
+    return null;
+  },
+});

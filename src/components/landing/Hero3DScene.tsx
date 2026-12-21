@@ -12,7 +12,7 @@ const clamp = (value: number, min: number, max: number) =>
  * The landing hero stage.
  *
  * A single CSS 3D scene made of stacked layers: a perspective floor, a mock
- * quiz card, floating reward badges and the Noqta mascot, each at its own
+ * quiz card, floating reward badges and the Bayyina mascot, each at its own
  * translateZ depth. Pointer movement tilts the whole world, and scrolling the
  * hero pushes every layer up at a different rate, so the scene reads as one
  * solid space instead of a flat collage.

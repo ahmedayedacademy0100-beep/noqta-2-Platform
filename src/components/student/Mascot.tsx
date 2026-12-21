@@ -2,7 +2,7 @@ import { useId } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * "نُقطة" — the Noqta mascot.
+ * The Bayyina Academy mascot.
  *
  * A friendly owl-robot drawn entirely in SVG: no image request, crisp at any
  * size, and themed with the brand tokens so it looks right in light and dark

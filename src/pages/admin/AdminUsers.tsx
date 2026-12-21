@@ -31,7 +31,16 @@ import { useI18n } from "@/i18n";
 import { describeError } from "@/lib/errors";
 import { parseCsv } from "@/lib/format";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { FileUp, Loader2, Plus, Search, UserCheck, UserX } from "lucide-react";
+import {
+  Eraser,
+  FileUp,
+  Loader2,
+  Plus,
+  Search,
+  Trash2,
+  UserCheck,
+  UserX,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -43,6 +52,8 @@ export default function AdminUsers() {
   const setUserRole = useMutation(api.admin.setUserRole);
   const setUserStatus = useMutation(api.admin.setUserStatus);
   const setUserLanguage = useMutation(api.admin.setUserLanguage);
+  const deleteUser = useMutation(api.admin.deleteUser);
+  const purgeTeacherContent = useMutation(api.admin.purgeTeacherContent);
 
   const [search, setSearch] = useState("");
   const [role, setRole] = useState<string>("all");
@@ -61,6 +72,19 @@ export default function AdminUsers() {
   const [openCreate, setOpenCreate] = useState(false);
   const [openImport, setOpenImport] = useState(false);
   const [passwordTarget, setPasswordTarget] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    userId: string;
+    name: string;
+    email: string;
+  } | null>(null);
+  const [contentTarget, setContentTarget] = useState<{
+    userId: string;
+    name: string;
+  } | null>(null);
+  const contentSummary = useQuery(
+    api.admin.teacherContentSummary,
+    contentTarget ? { userId: contentTarget.userId as never } : "skip",
+  );
 
   const classes = structure?.classes ?? [];
 
@@ -440,6 +464,39 @@ export default function AdminUsers() {
                         >
                           {t("admin.users.reset_password")}
                         </Button>
+                        {row.role === "teacher" ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="gap-1.5"
+                            disabled={busy}
+                            onClick={() =>
+                              setContentTarget({
+                                userId: row.userId,
+                                name: row.name,
+                              })
+                            }
+                          >
+                            <Eraser className="size-3.5" aria-hidden />
+                            {t("admin.users.clear_content")}
+                          </Button>
+                        ) : null}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          disabled={busy}
+                          onClick={() =>
+                            setDeleteTarget({
+                              userId: row.userId,
+                              name: row.name,
+                              email: row.email,
+                            })
+                          }
+                        >
+                          <Trash2 className="size-3.5" aria-hidden />
+                          {t("common.delete")}
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -505,6 +562,99 @@ export default function AdminUsers() {
             </DialogFooter>
           </form>
           {error ? <ErrorNotice error={error} /> : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => setDeleteTarget(open ? deleteTarget : null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("admin.users.delete_title")}</DialogTitle>
+            <DialogDescription>
+              {t("admin.users.delete_body", {
+                name: deleteTarget?.name ?? "",
+                email: deleteTarget?.email ?? "",
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <p className="rounded-xl bg-destructive/10 p-3 text-xs leading-5 text-destructive">
+            {t("admin.users.delete_hint")}
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={busy}
+              className="gap-2"
+              onClick={() =>
+                void run(async () => {
+                  await deleteUser({ userId: deleteTarget?.userId as never });
+                  setDeleteTarget(null);
+                }, t("admin.users.deleted"))
+              }
+            >
+              {busy ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <Trash2 className="size-4" aria-hidden />
+              )}
+              {t("common.delete")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={contentTarget !== null}
+        onOpenChange={(open) => setContentTarget(open ? contentTarget : null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("admin.users.clear_content_title")}</DialogTitle>
+            <DialogDescription>
+              {t("admin.users.clear_content_body", {
+                name: contentTarget?.name ?? "",
+                assessments: contentSummary?.assessments ?? 0,
+                banks: contentSummary?.banks ?? 0,
+                questions: contentSummary?.questions ?? 0,
+                games: contentSummary?.games ?? 0,
+                attempts: contentSummary?.attempts ?? 0,
+                assignments: contentSummary?.assignments ?? 0,
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <p className="rounded-xl bg-destructive/10 p-3 text-xs leading-5 text-destructive">
+            {t("admin.users.clear_content_hint")}
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setContentTarget(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={busy || contentSummary === undefined}
+              className="gap-2"
+              onClick={() =>
+                void run(async () => {
+                  await purgeTeacherContent({
+                    userId: contentTarget?.userId as never,
+                  });
+                  setContentTarget(null);
+                }, t("admin.users.cleared"))
+              }
+            >
+              {busy ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <Eraser className="size-4" aria-hidden />
+              )}
+              {t("admin.users.clear_content")}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

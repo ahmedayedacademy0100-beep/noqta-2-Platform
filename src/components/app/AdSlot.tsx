@@ -6,10 +6,18 @@
  * is never requested, because AdSense answers it with a "missing data-ad-slot"
  * error and a permanently blank box.
  *
+ * Three unit kinds are supported:
+ *  - `display`    — responsive display unit (main slot).
+ *  - `in-article` — fluid in-article unit (optional dedicated slot; falls back
+ *                   to the main slot when no separate slot is saved).
+ *  - `multiplex`  — native multiplex unit (optional dedicated slot; falls back
+ *                   to the main slot when no separate slot is saved).
+ *
  * Super admins never see the slot themselves, so staff browsing the portal
  * stay distraction-free and the school's own accounts do not burn impressions.
  * The focused exam screen does not include this component, so ads can never
- * appear inside a live assessment.
+ * appear inside a live assessment. Public pages only show units on screens
+ * with real content — never while a practice test is in progress.
  */
 import { api } from "@/convex/_generated/api";
 import { useProfile } from "@/hooks/use-profile";
@@ -25,6 +33,8 @@ declare global {
 }
 
 const ADSENSE_SCRIPT_ID = "adsense-script";
+
+export type AdUnit = "display" | "in-article" | "multiplex";
 
 /** Inject the AdSense loader once per client id, per page load. The loader is
  *  also present in index.html, so this only fills in if that tag is missing. */
@@ -42,10 +52,12 @@ function ensureAdsenseScript(client: string) {
 
 export function AdSlot({
   className,
-  format = "auto",
+  unit = "display",
+  format,
   minHeight = 120,
 }: {
   className?: string;
+  unit?: AdUnit;
   format?: "auto" | "rectangle" | "horizontal" | "vertical";
   minHeight?: number;
 }) {
@@ -58,8 +70,19 @@ export function AdSlot({
 
   const adsEnabled = status?.settings?.adsEnabled ?? false;
   const clientId = status?.settings?.adsensePublisherId ?? null;
-  const slotId = status?.settings?.adsenseSlotId ?? null;
+  const mainSlotId = status?.settings?.adsenseSlotId ?? null;
+  const dedicatedSlotId =
+    unit === "in-article"
+      ? (status?.settings?.adsenseInArticleSlotId ?? null)
+      : unit === "multiplex"
+        ? (status?.settings?.adsenseMultiplexSlotId ?? null)
+        : null;
+  const slotId = dedicatedSlotId ?? mainSlotId;
   const visible = adsEnabled && clientId !== null && slotId !== null && !isAdmin;
+
+  const resolvedFormat =
+    format ?? (unit === "multiplex" ? "autorelaxed" : unit === "in-article" ? "fluid" : "auto");
+  const usesDedicatedSlot = dedicatedSlotId !== null;
 
   useEffect(() => {
     if (!visible || !clientId) return;
@@ -132,7 +155,48 @@ export function AdSlot({
     };
   }, [visible, location.pathname, recordAdImpression]);
 
+  // Never leave a tall empty box on the page: when Google answers the request
+  // without an ad (new site, no inventory, ad blocker), the reserved space is
+  // collapsed. A unit that fills later is restored immediately.
+  useEffect(() => {
+    if (!visible) return;
+    const box = container.current;
+    const node = box?.querySelector<HTMLElement>("ins.adsbygoogle");
+    if (!box || !node) return;
+
+    const settle = () => {
+      const status = node.getAttribute("data-ad-status");
+      if (status === "filled") {
+        box.style.display = "";
+      } else if (status === "unfilled") {
+        box.style.display = "none";
+      }
+    };
+
+    const timer = window.setTimeout(() => {
+      if (node.getAttribute("data-ad-status") !== "filled") {
+        box.style.display = "none";
+      }
+    }, 10_000);
+
+    const watcher = new MutationObserver(settle);
+    watcher.observe(node, {
+      attributes: true,
+      attributeFilter: ["data-ad-status"],
+    });
+
+    return () => {
+      window.clearTimeout(timer);
+      watcher.disconnect();
+    };
+  }, [visible]);
+
   if (!visible || clientId === null || slotId === null) return null;
+
+  // A dedicated in-article / multiplex slot uses the layout Google expects for
+  // that unit kind; a fallback to the main slot stays a normal display unit.
+  const adLayout =
+    usesDedicatedSlot && unit === "in-article" ? "in-article" : undefined;
 
   return (
     <div ref={container} className={className}>
@@ -144,8 +208,9 @@ export function AdSlot({
         style={{ minHeight }}
         data-ad-client={clientId}
         data-ad-slot={slotId}
-        data-ad-format={format}
-        data-full-width-responsive="true"
+        data-ad-format={resolvedFormat}
+        data-ad-layout={adLayout}
+        data-full-width-responsive={usesDedicatedSlot && unit === "multiplex" ? undefined : "true"}
       />
     </div>
   );

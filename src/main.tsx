@@ -23,6 +23,15 @@ import "./index.css";
 // Lazy load route components for better code splitting
 const LandingPage = lazy(() => import("./pages/Landing.tsx"));
 const PrivacyPage = lazy(() => import("@/pages/Privacy"));
+const TermsPage = lazy(() => import("@/pages/Terms"));
+const AboutPage = lazy(() => import("@/pages/About"));
+const FaqPage = lazy(() => import("@/pages/Faq"));
+const ContactPage = lazy(() => import("@/pages/Contact"));
+const GuidePage = lazy(() => import("@/pages/Guide"));
+const GuideArticlePage = lazy(() => import("@/pages/GuideArticle"));
+const PracticePage = lazy(() => import("@/pages/Practice.tsx"));
+const PracticeTestPage = lazy(() => import("@/pages/PracticeTest.tsx"));
+const GamesPage = lazy(() => import("@/pages/Games.tsx"));
 const AuthPage = lazy(() => import("./pages/Auth.tsx"));
 const Onboarding = lazy(() => import("./pages/Onboarding.tsx"));
 const Dashboard = lazy(() => import("./pages/Dashboard.tsx"));
@@ -225,6 +234,15 @@ createRoot(document.getElementById("root")!).render(
                   <Route path="/" element={<LandingPage />} />
                   <Route path="/landing" element={<LandingPage />} />
                   <Route path="/privacy" element={<PrivacyPage />} />
+                  <Route path="/terms" element={<TermsPage />} />
+                  <Route path="/about" element={<AboutPage />} />
+                  <Route path="/faq" element={<FaqPage />} />
+                  <Route path="/contact" element={<ContactPage />} />
+                  <Route path="/guide" element={<GuidePage />} />
+                  <Route path="/guide/:slug" element={<GuideArticlePage />} />
+                  <Route path="/practice" element={<PracticePage />} />
+                  <Route path="/practice/:slug" element={<PracticeTestPage />} />
+                  <Route path="/games" element={<GamesPage />} />
                   <Route path="/auth" element={<AuthPage />} />
                   <Route path="/onboarding" element={<Onboarding />} />
 

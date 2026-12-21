@@ -188,6 +188,8 @@ const schema = defineSchema(
       adsEnabled: v.optional(v.boolean()),
       adsensePublisherId: v.optional(v.string()),
       adsenseSlotId: v.optional(v.string()),
+      adsenseInArticleSlotId: v.optional(v.string()),
+      adsenseMultiplexSlotId: v.optional(v.string()),
       /* Public landing page — copy and sections are owner-controlled. */
       landingEnabled: v.optional(v.boolean()),
       landingHeadlineEn: v.optional(v.string()),
@@ -678,6 +680,41 @@ const schema = defineSchema(
       revoked: v.boolean(),
       createdAt: v.number(),
     }).index("by_code", ["code"]),
+
+    /* ---------------------------- backup / restore -------------------------- */
+    /** Rows of an uploaded backup waiting to be inserted. */
+    backup_staging: defineTable({
+      table: v.string(),
+      priority: v.number(),
+      raw: v.string(),
+      createdAt: v.number(),
+    }).index("by_priority", ["priority"]),
+
+    /** Old document id → new document id, so references survive a restore. */
+    /* ------------------- public contact form messages ---------------------- */
+    contact_messages: defineTable({
+      name: v.string(),
+      email: v.optional(v.string()),
+      topic: v.union(
+        v.literal("general"),
+        v.literal("account"),
+        v.literal("technical"),
+        v.literal("privacy"),
+        v.literal("ad"),
+        v.literal("content"),
+      ),
+      message: v.string(),
+      language: v.union(v.literal("ar"), v.literal("en")),
+      readAt: v.optional(v.number()),
+      createdAt: v.number(),
+    }).index("by_created", ["createdAt"]),
+
+    backup_id_map: defineTable({
+      oldId: v.string(),
+      table: v.string(),
+      newId: v.optional(v.string()),
+      createdAt: v.number(),
+    }).index("by_old", ["oldId"]),
   },
   {
     schemaValidation: false,

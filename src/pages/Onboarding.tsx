@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { api } from "@/convex/_generated/api";
 import { useProfile } from "@/hooks/use-profile";
 import { useI18n } from "@/i18n";
+import { withAuthRetry } from "@/lib/auth-retry";
 import { describeError } from "@/lib/errors";
 import { useMutation, useQuery } from "convex/react";
 import { Loader2, LogOut } from "lucide-react";
@@ -22,13 +23,12 @@ export default function Onboarding() {
   const { signOut } = useAuth();
   const status = useQuery(api.profiles.platformStatus);
   const completeRegistration = useMutation(api.profiles.completeStudentRegistration);
-  const redeemInvite = useMutation(api.profiles.redeemInviteCode);
   const bootstrapAdmin = useMutation(api.setup.bootstrapAdmin);
   const navigate = useNavigate();
-  const [requestedMode, setRequestedMode] = useState<"student" | "invite">("student");
   // An empty platform can only create the first super admin, so the bootstrap
-  // form takes over the page until that account exists.
-  const mode = status?.needsBootstrap ? "bootstrap" : requestedMode;
+  // form takes over the page until that account exists. Joining is for
+  // students only: teachers are created by the platform administrator.
+  const mode = status?.needsBootstrap ? "bootstrap" : "student";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -70,24 +70,22 @@ export default function Onboarding() {
         const data = new FormData(event.currentTarget);
         const name = String(data.get("name") ?? "").trim();
         if (mode === "bootstrap") {
-          await bootstrapAdmin({
-            name,
-            schoolNameEn: String(data.get("schoolEn") ?? "").trim(),
-            schoolNameAr: String(data.get("schoolAr") ?? "").trim(),
-            language: lang,
-          });
-        } else if (mode === "invite") {
-          await redeemInvite({
-            name,
-            code: String(data.get("code") ?? "").trim(),
-            language: lang,
-          });
+          await withAuthRetry(() =>
+            bootstrapAdmin({
+              name,
+              schoolNameEn: String(data.get("schoolEn") ?? "").trim(),
+              schoolNameAr: String(data.get("schoolAr") ?? "").trim(),
+              language: lang,
+            }),
+          );
         } else {
-          await completeRegistration({
-            name,
-            classCode: String(data.get("code") ?? "").trim(),
-            language: lang,
-          });
+          await withAuthRetry(() =>
+            completeRegistration({
+              name,
+              classCode: String(data.get("code") ?? "").trim(),
+              language: lang,
+            }),
+          );
         }
         navigate("/dashboard", { replace: true });
       } catch (cause) {
@@ -108,27 +106,6 @@ export default function Onboarding() {
             {mode === "bootstrap" ? t("auth.bootstrap.subtitle") : t("onboarding.subtitle")}
           </p>
 
-          {mode !== "bootstrap" ? (
-            <div className="mt-5 flex gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant={mode === "student" ? "default" : "outline"}
-                onClick={() => setRequestedMode("student")}
-              >
-                {t("roles.student")}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={mode === "invite" ? "default" : "outline"}
-                onClick={() => setRequestedMode("invite")}
-              >
-                {t("auth.invite_code")}
-              </Button>
-            </div>
-          ) : null}
-
           <form className="mt-5 space-y-4" onSubmit={submit}>
             <Field label={t("auth.full_name")} required>
               <Input name="name" required minLength={2} />
@@ -136,21 +113,18 @@ export default function Onboarding() {
 
             {mode === "bootstrap" ? (
               <div className="grid gap-4 sm:grid-cols-2">                  <Field label={t("auth.bootstrap.school_en")}>
-                    <Input name="schoolEn" defaultValue="Noqta Academy" />
+                    <Input name="schoolEn" defaultValue="Bayyina Academy" />
                   </Field>
                   <Field label={t("auth.bootstrap.school_ar")}>
-                    <Input name="schoolAr" defaultValue="أكاديمية نُقطة" dir="rtl" />
+                    <Input name="schoolAr" defaultValue="أكاديمية بيّنة" dir="rtl" />
                   </Field>
               </div>
             ) : (
-              <Field
-                label={mode === "student" ? t("auth.class_code") : t("auth.invite_code")}
-                required
-              >
+              <Field label={t("auth.class_code")} required>
                 <Input
                   name="code"
                   className="uppercase tracking-widest"
-                  placeholder={mode === "student" ? "G8MATH" : "AB12CD"}
+                  placeholder="G8MATH"
                   required
                 />
               </Field>

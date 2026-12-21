@@ -37,7 +37,9 @@ import {
   Loader2,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
+  Trash2,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -54,12 +56,14 @@ export default function QuestionBank() {
   const [type, setType] = useState<string>("all");
   const [difficulty, setDifficulty] = useState<string>("all");
   const [search, setSearch] = useState("");
+  const [view, setView] = useState<"active" | "archived">("active");
   const questions = useQuery(api.questionBank.questions, {
     bankId: bankId === "all" ? undefined : (bankId as never),
     type: type === "all" ? undefined : (type as never),
     difficulty: difficulty === "all" ? undefined : (difficulty as never),
     search: search || undefined,
-    includeArchived: false,
+    includeArchived: view === "archived",
+    archivedOnly: view === "archived",
   });
 
   const createBank = useMutation(api.questionBank.createBank);
@@ -67,18 +71,30 @@ export default function QuestionBank() {
   const updateQuestion = useMutation(api.questionBank.updateQuestion);
   const duplicateQuestion = useMutation(api.questionBank.duplicateQuestion);
   const archiveQuestion = useMutation(api.questionBank.archiveQuestion);
+  const deleteQuestion = useMutation(api.questionBank.deleteQuestion);
+  const deleteBank = useMutation(api.questionBank.deleteBank);
   const importQuestions = useMutation(api.questionBank.importQuestions);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [editing, setEditing] = useState<null | (typeof questions extends undefined ? never : NonNullable<typeof questions>[number])>(null);
+  const [editing, setEditing] = useState<QuestionRow | null>(null);
   const [openEditor, setOpenEditor] = useState(false);
   const [openBank, setOpenBank] = useState(false);
   const [openImport, setOpenImport] = useState(false);
+  const [deleteQuestionTarget, setDeleteQuestionTarget] = useState<{
+    id: string;
+    prompt: string;
+  } | null>(null);
+  const [deleteBankTarget, setDeleteBankTarget] = useState<{
+    id: string;
+    name: string;
+    count: number;
+  } | null>(null);
 
   const subjects = structure?.subjects ?? [];
   const topics = structure?.topics ?? [];
   const myBanks = (banks ?? []).filter((bank) => bank.canEdit);
+  const selectedBank = (banks ?? []).find((bank) => bank._id === bankId);
 
   const run = async (action: () => Promise<unknown>, message?: string) => {
     setBusy(true);
@@ -289,6 +305,24 @@ export default function QuestionBank() {
 
       <SectionCard>
         <div className="flex flex-wrap items-end gap-3">
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant={view === "active" ? "default" : "outline"}
+              onClick={() => setView("active")}
+            >
+              {t("teacher.question_bank.view_active")}
+            </Button>
+            <Button
+              size="sm"
+              variant={view === "archived" ? "default" : "outline"}
+              className="gap-1.5"
+              onClick={() => setView("archived")}
+            >
+              <Archive className="size-3.5" aria-hidden />
+              {t("teacher.question_bank.view_archived")}
+            </Button>
+          </div>
           <div className="relative min-w-56 flex-1">
             <Search
               className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -348,13 +382,38 @@ export default function QuestionBank() {
               ))}
             </SelectContent>
           </Select>
+          {selectedBank?.canEdit ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              disabled={busy}
+              onClick={() =>
+                setDeleteBankTarget({
+                  id: selectedBank._id,
+                  name: selectedBank.name,
+                  count: selectedBank.questionCount,
+                })
+              }
+            >
+              <Trash2 className="size-3.5" aria-hidden />
+              {t("teacher.question_bank.delete_bank")}
+            </Button>
+          ) : null}
         </div>
       </SectionCard>
 
       {questions === undefined ? (
         <LoadingBlock />
       ) : questions.length === 0 ? (
-        <EmptyState title={t("teacher.question_bank.empty")} icon={Library} />
+        <EmptyState
+          title={
+            view === "archived"
+              ? t("teacher.question_bank.archive_empty")
+              : t("teacher.question_bank.empty")
+          }
+          icon={Library}
+        />
       ) : (
         <ul className="space-y-3">
           {questions.map((question) => (
@@ -364,6 +423,7 @@ export default function QuestionBank() {
                   <p className="text-xs text-muted-foreground">
                     {t(`qtype.${question.type}`)} · {t(`common.${question.difficulty}`)} ·{" "}
                     {question.defaultMarks} {t("common.marks")}
+                    {question.archivedAt ? ` · ${t("common.archive")}` : ""}
                     {question.topicNameEn
                       ? ` · ${pick(question.topicNameEn, question.topicNameAr ?? "")}`
                       : question.subjectNameEn
@@ -422,24 +482,61 @@ export default function QuestionBank() {
                     <Copy className="size-3.5" aria-hidden />
                     {t("teacher.question_bank.duplicate")}
                   </Button>
+                  {question.archivedAt ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5"
+                      disabled={!question.canEdit || busy}
+                      onClick={() =>
+                        void run(
+                          () =>
+                            archiveQuestion({
+                              questionId: question._id,
+                              archived: false,
+                            }),
+                          t("common.saved"),
+                        )
+                      }
+                    >
+                      <RotateCcw className="size-3.5" aria-hidden />
+                      {t("common.restore")}
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5"
+                      disabled={!question.canEdit || busy}
+                      onClick={() =>
+                        void run(
+                          () =>
+                            archiveQuestion({
+                              questionId: question._id,
+                              archived: true,
+                            }),
+                          t("common.saved"),
+                        )
+                      }
+                    >
+                      <Archive className="size-3.5" aria-hidden />
+                      {t("common.archive")}
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     variant="outline"
-                    className="gap-1.5"
+                    className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
                     disabled={!question.canEdit || busy}
                     onClick={() =>
-                      void run(
-                        () =>
-                          archiveQuestion({
-                            questionId: question._id,
-                            archived: true,
-                          }),
-                        t("common.saved"),
-                      )
+                      setDeleteQuestionTarget({
+                        id: question._id,
+                        prompt: pick(question.promptEn, question.promptAr),
+                      })
                     }
                   >
-                    <Archive className="size-3.5" aria-hidden />
-                    {t("common.archive")}
+                    <Trash2 className="size-3.5" aria-hidden />
+                    {t("teacher.question_bank.delete_question")}
                   </Button>
                 </div>
               </div>
@@ -468,6 +565,91 @@ export default function QuestionBank() {
           }, t("question.saved"))
         }
       />
+
+      <Dialog
+        open={deleteQuestionTarget !== null}
+        onOpenChange={(open) => setDeleteQuestionTarget(open ? deleteQuestionTarget : null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("teacher.question_bank.delete_title")}</DialogTitle>
+            <DialogDescription>
+              {t("teacher.question_bank.delete_body")}
+            </DialogDescription>
+          </DialogHeader>
+          <p className="rounded-xl bg-destructive/10 p-3 text-sm leading-6 text-destructive">
+            {deleteQuestionTarget?.prompt}
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteQuestionTarget(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={busy}
+              className="gap-2"
+              onClick={() =>
+                void run(async () => {
+                  await deleteQuestion({
+                    questionId: deleteQuestionTarget?.id as never,
+                  });
+                  setDeleteQuestionTarget(null);
+                }, t("common.saved"))
+              }
+            >
+              {busy ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <Trash2 className="size-4" aria-hidden />
+              )}
+              {t("teacher.question_bank.delete_question")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={deleteBankTarget !== null}
+        onOpenChange={(open) => setDeleteBankTarget(open ? deleteBankTarget : null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("teacher.question_bank.delete_bank_title")}</DialogTitle>
+            <DialogDescription>
+              {t("teacher.question_bank.delete_bank_body", {
+                count: deleteBankTarget?.count ?? 0,
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <p className="rounded-xl bg-destructive/10 p-3 text-sm leading-6 text-destructive">
+            {deleteBankTarget?.name}
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteBankTarget(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={busy}
+              className="gap-2"
+              onClick={() =>
+                void run(async () => {
+                  await deleteBank({ bankId: deleteBankTarget?.id as never });
+                  setDeleteBankTarget(null);
+                  setBankId("all");
+                }, t("common.saved"))
+              }
+            >
+              {busy ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <Trash2 className="size-4" aria-hidden />
+              )}
+              {t("teacher.question_bank.delete_bank")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <p className="text-xs text-muted-foreground">
         {pick(

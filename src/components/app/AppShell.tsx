@@ -10,8 +10,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { QueryBoundary } from "@/components/app/ui";
-import { AdSlot } from "@/components/app/AdSlot";
+import { AdMobBanner } from "@/components/app/AdMobBanner";
 import { ClassContactFab } from "@/components/app/ClassContactFab";
+import { NotificationCenter } from "@/components/app/NotificationCenter";
 import { api } from "@/convex/_generated/api";
 import logo from "@/assets/logo.svg";
 import { FullscreenToggle } from "@/components/app/FullscreenToggle";
@@ -296,7 +297,12 @@ export function AppShell() {
       ? pick(status.settings.schoolNameEn, status.settings.schoolNameAr)
       : t("app.name");
     root.dataset.school = title;
-  }, [status, pick, t]);
+    // The tab title carries the unread count, so an alert is visible even when
+    // another tab is in front and in-app toasts cannot be seen.
+    document.title = unread
+      ? `(${unread > 99 ? "99+" : unread}) ${title}`
+      : title;
+  }, [status, pick, t, unread]);
 
   if (!profile) {
     // Signed out (or the profile was revoked): leave the portal immediately
@@ -461,16 +467,7 @@ export function AppShell() {
                 </span>
                 <LanguageToggle />
                 <ThemeToggle />
-                <Button variant="outline" size="icon" asChild className="relative">
-                  <Link to="/notifications" aria-label={t("nav.notifications")}>
-                    <Bell className="size-4" aria-hidden />
-                    {unread ? (
-                      <span className="nq-gradient absolute -end-1 -top-1 grid min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold text-white ring-2 ring-background">
-                        {unread > 9 ? "9+" : unread}
-                      </span>
-                    ) : null}
-                  </Link>
-                </Button>
+                <NotificationCenter />
 
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -537,10 +534,13 @@ export function AppShell() {
             </motion.div>
           </main>
 
-          {/* Admin-controlled AdSense slot (never on the exam screen). */}
-          <div className="px-4 pb-2 sm:px-6 lg:px-8">
-            <AdSlot className="mx-auto w-full max-w-6xl xl:max-w-7xl 2xl:max-w-[1400px]" />
-          </div>
+          {/* No AdSense unit inside the portal: these are working screens
+              (navigation, lists, attempts), and AdSense does not allow ads on
+              screens without publisher content. Ad slots live on the public
+              landing page and the guide instead. */}
+
+          {/* Native AdMob banner: no-op outside the packaged app. */}
+          <AdMobBanner />
 
           <footer className="border-t border-border/60 px-4 py-4 text-xs text-muted-foreground sm:px-6">
             <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 xl:max-w-7xl 2xl:max-w-[1400px]">
@@ -639,10 +639,8 @@ export function PublicShell({
         </div>
       </header>
       <main className="flex-1">{children}</main>
-      {/* Admin-controlled AdSense slot on public pages too (auth screen). */}
-      <div className="px-4 sm:px-6">
-        <AdSlot className="mx-auto w-full max-w-6xl xl:max-w-7xl" />
-      </div>
+      {/* No ad unit on the sign-in screen: a login form is not publisher
+          content, and AdSense treats such screens as unsupported. */}
       <footer className="border-t border-border/60 px-4 py-6 sm:px-6">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between xl:max-w-7xl">
           <span>{t("app.footer.note")}</span>

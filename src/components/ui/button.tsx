@@ -9,7 +9,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        // Primary action: the Noqta blue→violet gradient with a 2px lift.
+        // Primary action: the Bayyina blue→violet gradient with a 2px lift.
         default:
           "bg-gradient-to-br from-nq-blue via-[#6D63FF] to-nq-violet text-white shadow-[0_6px_18px_-10px_rgb(65_105_255/0.9)] hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-12px_rgb(101_91_255/0.85)] hover:brightness-[1.04] active:brightness-[0.98] focus-visible:ring-nq-blue/40",
         destructive:

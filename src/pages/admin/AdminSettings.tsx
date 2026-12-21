@@ -25,6 +25,7 @@ import {
   Info,
   LayoutTemplate,
   Loader2,
+  Mail,
   Megaphone,
   Plus,
   Save,
@@ -34,6 +35,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { BackupPanel } from "@/components/admin/BackupPanel";
 import { LandingCopyEditor } from "@/components/landing/LandingCopyEditor";
 import { LandingGamesEditor } from "@/components/landing/LandingGamesEditor";
 
@@ -61,6 +63,8 @@ export default function AdminSettings() {  const { t, lang, pick } = useI18n();
   const [adsEnabled, setAdsEnabled] = useState(false);
   const [publisherId, setPublisherId] = useState("");
   const [slotId, setSlotId] = useState("");
+  const [inArticleSlotId, setInArticleSlotId] = useState("");
+  const [multiplexSlotId, setMultiplexSlotId] = useState("");
   const [protection, setProtection] = useState(true);
   const [landingEnabled, setLandingEnabled] = useState(true);
   const [landingSections, setLandingSections] = useState({
@@ -79,6 +83,8 @@ export default function AdminSettings() {  const { t, lang, pick } = useI18n();
     setAdsEnabled(settings.adsEnabled ?? false);
     setPublisherId(settings.adsensePublisherId ?? "");
     setSlotId(settings.adsenseSlotId ?? "");
+    setInArticleSlotId(settings.adsenseInArticleSlotId ?? "");
+    setMultiplexSlotId(settings.adsenseMultiplexSlotId ?? "");
     setProtection(settings.contentProtectionEnabled ?? true);
     setLandingEnabled(settings.landingEnabled ?? true);
     setLandingSections(
@@ -792,6 +798,8 @@ export default function AdminSettings() {  const { t, lang, pick } = useI18n();
                   adsEnabled,
                   adsensePublisherId: publisherId.trim() || undefined,
                   adsenseSlotId: slotId.trim() || undefined,
+                  adsenseInArticleSlotId: inArticleSlotId.trim() || undefined,
+                  adsenseMultiplexSlotId: multiplexSlotId.trim() || undefined,
                 }),
               t("common.saved"),
             );
@@ -828,6 +836,36 @@ export default function AdminSettings() {  const { t, lang, pick } = useI18n();
                 inputMode="numeric"
               />
             </Field>
+            <Field
+              label={pick("In-article unit slot ID (optional)", "معرّف وحدة داخل المقال (اختياري)")}
+              hint={pick(
+                "Create an In-article unit in AdSense and paste its slot ID. If left empty, article ads use the main slot above.",
+                "أنشئ وحدة In-article في AdSense والصق معرّفها. إن تُركت فارغة تستخدم إعلانات المقالات الوحدة الرئيسية بالأعلى.",
+              )}
+            >
+              <Input
+                value={inArticleSlotId}
+                onChange={(event) => setInArticleSlotId(event.target.value)}
+                placeholder="1234567890"
+                dir="ltr"
+                inputMode="numeric"
+              />
+            </Field>
+            <Field
+              label={pick("Multiplex unit slot ID (optional)", "معرّف وحدة Multiplex (اختياري)")}
+              hint={pick(
+                "Create a Multiplex unit in AdSense and paste its slot ID. If left empty, those places use the main slot above.",
+                "أنشئ وحدة Multiplex في AdSense والصق معرّفها. إن تُركت فارغة تستخدم تلك المواضع الوحدة الرئيسية بالأعلى.",
+              )}
+            >
+              <Input
+                value={multiplexSlotId}
+                onChange={(event) => setMultiplexSlotId(event.target.value)}
+                placeholder="1234567890"
+                dir="ltr"
+                inputMode="numeric"
+              />
+            </Field>
           </div>
           <p className="text-xs leading-5 text-muted-foreground">
             {t("admin.ads.note")}
@@ -854,12 +892,24 @@ export default function AdminSettings() {  const { t, lang, pick } = useI18n();
         <LandingGamesEditor settings={settings} />
       </SectionCard>
 
+      <SectionCard
+        title={pick("Contact messages", "رسائل التواصل")}
+        description={pick(
+          "Messages sent from the public contact form. They are stored on the platform and visible to the super admin only.",
+          "الرسائل المرسلة من نموذج التواصل العام. تُحفظ في المنصة ولا يراها إلا المسؤول الأعلى.",
+        )}
+      >
+        <ContactMessagesPanel />
+      </SectionCard>
+
+      <SectionCard
+        title={t("admin.settings.backup")}
+        description={t("admin.settings.backup_body")}
+      >
+        <BackupPanel />
+      </SectionCard>
+
       <div className="grid gap-6 lg:grid-cols-2">
-        <SectionCard title={t("admin.settings.backup")}>
-          <p className="text-sm leading-6 text-muted-foreground">
-            {t("admin.settings.backup_body")}
-          </p>
-        </SectionCard>
         <SectionCard title={t("admin.settings.danger")}>
           <div className="flex items-start gap-2 text-sm text-muted-foreground">
             <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -868,5 +918,104 @@ export default function AdminSettings() {  const { t, lang, pick } = useI18n();
         </SectionCard>
       </div>
     </>
+  );
+}
+
+const CONTACT_TOPIC_LABELS: Record<string, { en: string; ar: string }> = {
+  general: { en: "General question", ar: "سؤال عام" },
+  content: { en: "Mistake in a test or article", ar: "خطأ في اختبار أو مقال" },
+  ad: { en: "Ad report", ar: "بلاغ إعلان" },
+  technical: { en: "Technical problem", ar: "مشكلة تقنية" },
+  account: { en: "Account or sign-in", ar: "الحساب أو تسجيل الدخول" },
+  privacy: { en: "Privacy or data request", ar: "طلب خصوصية أو بيانات" },
+};
+
+function ContactMessagesPanel() {
+  const { pick, lang } = useI18n();
+  const messages = useQuery(api.admin.contactMessages, {});
+  const markRead = useMutation(api.admin.markContactMessageRead);
+  const removeMessage = useMutation(api.admin.deleteContactMessage);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  if (messages === undefined) return <LoadingBlock />;
+  if (messages.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {pick("No messages yet.", "لا توجد رسائل بعد.")}
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {messages.map((item) => {
+        const topic = CONTACT_TOPIC_LABELS[item.topic] ?? CONTACT_TOPIC_LABELS.general;
+        const when = new Date(item.createdAt).toLocaleString(
+          lang === "ar" ? "ar-EG" : "en-GB",
+        );
+        return (
+          <article
+            key={item._id}
+            className={
+              item.readAt
+                ? "rounded-2xl border border-border/60 bg-card p-4"
+                : "rounded-2xl border border-primary/40 bg-primary/5 p-4"
+            }
+          >
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-extrabold">{item.name}</span>
+              {item.email ? (
+                <a
+                  href={`mailto:${item.email}`}
+                  className="text-primary hover:underline"
+                  dir="ltr"
+                >
+                  {item.email}
+                </a>
+              ) : null}
+              <span className="chip">{pick(topic.en, topic.ar)}</span>
+              <span className="text-muted-foreground">{when}</span>
+              {!item.readAt ? (
+                <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">
+                  {pick("New", "جديدة")}
+                </span>
+              ) : null}
+            </div>
+            <p className="mt-2 text-sm leading-7 whitespace-pre-line">{item.message}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {!item.readAt ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busyId === item._id}
+                  onClick={() => {
+                    setBusyId(item._id);
+                    void markRead({ id: item._id }).finally(() => setBusyId(null));
+                  }}
+                >
+                  {pick("Mark as read", "تعليم كمقروءة")}
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="gap-1.5 text-destructive"
+                disabled={busyId === item._id}
+                onClick={() => {
+                  if (!window.confirm(pick("Delete this message?", "حذف هذه الرسالة؟"))) return;
+                  setBusyId(item._id);
+                  void removeMessage({ id: item._id }).finally(() => setBusyId(null));
+                }}
+              >
+                <Trash2 className="size-3.5" aria-hidden />
+                {pick("Delete", "حذف")}
+              </Button>
+            </div>
+          </article>
+        );
+      })}
+    </div>
   );
 }

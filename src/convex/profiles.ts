@@ -47,8 +47,8 @@ export const platformStatus = query({
             }))
           : [],
       settings: {
-        schoolNameEn: settings?.schoolNameEn ?? "Noqta Academy",
-        schoolNameAr: settings?.schoolNameAr ?? "أكاديمية نُقطة",
+        schoolNameEn: settings?.schoolNameEn ?? "Bayyina Academy",
+        schoolNameAr: settings?.schoolNameAr ?? "أكاديمية بيّنة",
         logoUrl: uploadedLogo ?? settings?.logoUrl,
         taglineEn: settings?.taglineEn ?? null,
         taglineAr: settings?.taglineAr ?? null,
@@ -65,6 +65,8 @@ export const platformStatus = query({
         adsEnabled: settings?.adsEnabled ?? false,
         adsensePublisherId: settings?.adsensePublisherId ?? null,
         adsenseSlotId: settings?.adsenseSlotId ?? null,
+        adsenseInArticleSlotId: settings?.adsenseInArticleSlotId ?? null,
+        adsenseMultiplexSlotId: settings?.adsenseMultiplexSlotId ?? null,
         // Public landing page configuration (copy + which sections render).
         landing: {
           enabled: settings?.landingEnabled ?? true,
@@ -216,6 +218,16 @@ export const completeStudentRegistration = mutation({
     }
     const existing = await getProfile(ctx, userId);
     if (existing) {
+      // Joining twice (or a retry after a dropped response) must not read as a
+      // failure: an active student is already in a class, so let them through.
+      if (existing.role === ROLES.STUDENT && existing.status === "active") {
+        return {
+          ok: true,
+          role: ROLES.STUDENT as string,
+          classId: null,
+          alreadyRegistered: true,
+        };
+      }
       deny(
         ERROR_CODES.CONFLICT,
         "This account already has a role.",
@@ -417,5 +429,62 @@ export const myInviteCodes = query({
         ? all
         : all.filter((c) => c.createdBy === userId);
     return mine.sort((a, b) => b.createdAt - a.createdAt).slice(0, 50);
+  },
+});
+
+/** Public contact form. Stores the message for the super admin to read. */
+export const submitContactMessage = mutation({
+  args: {
+    name: v.string(),
+    email: v.optional(v.string()),
+    topic: v.union(
+      v.literal("general"),
+      v.literal("account"),
+      v.literal("technical"),
+      v.literal("privacy"),
+      v.literal("ad"),
+      v.literal("content"),
+    ),
+    message: v.string(),
+    language: v.union(v.literal("ar"), v.literal("en")),
+  },
+  handler: async (ctx, args) => {
+    const name = args.name.trim();
+    const message = args.message.trim();
+    const email = (args.email ?? "").trim();
+    if (name.length < 2 || name.length > 80) {
+      deny(ERROR_CODES.INVALID, "Write your name (2–80 characters).", "اكتب اسمك (من ٢ إلى ٨٠ حرفًا).");
+    }
+    if (message.length < 10 || message.length > 3000) {
+      deny(ERROR_CODES.INVALID, "Write a message between 10 and 3000 characters.", "اكتب رسالة بين ١٠ و٣٠٠٠ حرف.");
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      deny(ERROR_CODES.INVALID, "That email address does not look valid.", "صيغة البريد الإلكتروني غير صحيحة.");
+    }
+    if (email.length > 120) {
+      deny(ERROR_CODES.INVALID, "Email is too long.", "البريد الإلكتروني أطول من المسموح.");
+    }
+    // Light duplicate guard: the same name and text within ten minutes is a
+    // double submit, not a new message.
+    const recent = await ctx.db
+      .query("contact_messages")
+      .withIndex("by_created")
+      .order("desc")
+      .take(25);
+    const now = Date.now();
+    const duplicate = recent.some(
+      (item) =>
+        item.name === name && item.message === message && now - item.createdAt < 10 * 60 * 1000,
+    );
+    if (duplicate) return { ok: true as const };
+    await ctx.db.insert("contact_messages", {
+      name,
+      email: email || undefined,
+      topic: args.topic,
+      message,
+      language: args.language,
+      createdAt: now,
+    });
+    return { ok: true as const };
   },
 });

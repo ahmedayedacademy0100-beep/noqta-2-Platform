@@ -328,7 +328,7 @@ export function CountUp({
   return <>{format ? format(shown) : Math.round(shown)}</>;
 }
 
-/** Animated score/progress ring with the Noqta blue→violet sweep. */
+/** Animated score/progress ring with the Bayyina blue→violet sweep. */
 export function ProgressRing({
   value,
   size = 76,

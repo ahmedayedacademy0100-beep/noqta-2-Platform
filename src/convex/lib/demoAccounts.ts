@@ -24,8 +24,8 @@ export const DEMO_ACCOUNTS: DemoAccountSpec[] = [
     key: "admin",
     role: "super_admin",
     email: "admin@demo.noor.school",
-    name: "Noqta Admin",
-    nameAr: "مسؤول نُقطة",
+    name: "Bayyina Admin",
+    nameAr: "مسؤول بيّنة",
     password: DEMO_PASSWORD,
   },
   {

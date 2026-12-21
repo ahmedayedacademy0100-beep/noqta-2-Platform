@@ -43,7 +43,7 @@
   --font-sans: var(--font-stack-sans);
   --font-arabic: var(--font-stack-arabic);
 
-  /* Noqta brand scale, exposed to Tailwind (bg-nq-blue, text-nq-navy, …). */
+  /* Bayyina brand scale, exposed to Tailwind (bg-nq-blue, text-nq-navy, …). */
   --color-nq-blue: var(--nq-blue);
   --color-nq-navy: var(--nq-navy);
   --color-nq-violet: var(--nq-violet);
@@ -56,7 +56,7 @@
 }
 
 /*
- * Noqta design system.
+ * Bayyina design system.
  *
  * Brand palette lives here once: electric blue → violet for action and energy,
  * turquoise for selection, yellow for achievement. Surfaces stay light and calm
@@ -69,7 +69,7 @@
   --font-stack-arabic: "Noto Sans Arabic", "Cairo", "IBM Plex Sans Arabic",
     "Segoe UI", Tahoma, system-ui, sans-serif;
 
-  /* Brand — official Noqta identity */
+  /* Brand — official Bayyina identity */
   --nq-blue: #3478f6;
   --nq-violet: #7957e8;
   --nq-turquoise: #34d6c8;
